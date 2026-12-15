@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { KingdomMap } from "@/components/kingdom-map";
@@ -13,6 +13,7 @@ import {
   type OutpostType,
 } from "@/lib/outposts";
 import { usePlan, MAX_ALLIANCES } from "@/lib/plan-store";
+import { rememberToken, saveRemotePlan, tokenStored } from "@/lib/cloud-plan";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -24,6 +25,12 @@ function Home() {
   const [levelFilter, setLevelFilter] = useState<1 | 2 | 3 | 4 | "all">("all");
   const [focusToken, setFocusToken] = useState(0);
   const [notice, setNotice] = useState("");
+  const [token, setToken] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setToken(tokenStored());
+  }, []);
 
   const visible = (o: Outpost) =>
     (typeFilter === "all" || o.type === typeFilter) && (levelFilter === "all" || o.lv === levelFilter);
@@ -87,6 +94,24 @@ function Home() {
     URL.revokeObjectURL(url);
   }
 
+  async function saveOnline() {
+    const auth = token.trim();
+    rememberToken(auth);
+    if (!auth) {
+      setNotice("Paste a GitHub token with write access to k983-outpost.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveRemotePlan(plan.snapshot(), auth);
+      setNotice("Saved online. It survives if this page goes offline.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Save failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-paper">
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
@@ -98,6 +123,26 @@ function Home() {
         >
           Export
         </button>
+        <button
+          type="button"
+          onClick={saveOnline}
+          disabled={saving}
+          className="h-7 shrink-0 rounded-md border border-line px-2 text-xs text-ink disabled:opacity-50"
+        >
+          {saving ? "Saving" : "Save online"}
+        </button>
+        <input
+          type="password"
+          value={token}
+          onChange={(e) => {
+            setToken(e.target.value);
+            rememberToken(e.target.value);
+          }}
+          placeholder="GitHub token"
+          aria-label="GitHub token"
+          autoComplete="off"
+          className="h-7 w-28 shrink-0 rounded-md border border-line bg-transparent px-2 text-xs text-ink"
+        />
         <div className="ml-auto flex items-center gap-2 overflow-x-auto">
           <div className="flex gap-1">
             <FilterChip active={typeFilter === "all"} onClick={() => setTypeFilter("all")}>

@@ -3,6 +3,8 @@ name: Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "public/plan.json"
   workflow_dispatch:
 
 permissions:

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { fetchRemotePlan, newerPlan, parsePlan, type PlanFile } from "@/lib/cloud-plan";
 import {
   ALLY_FILLS,
   MAX_PER_ALLIANCE,
@@ -15,11 +16,6 @@ export type Alliance = {
   id: string;
   tag: string;
   color: number;
-};
-
-type Saved = {
-  alliances?: Alliance[];
-  owners?: Record<string, string>;
 };
 
 let seq = 3;
@@ -57,54 +53,61 @@ function cleanTag(value: string) {
   return value.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 16);
 }
 
+function readLocal(): PlanFile | null {
+  try {
+    const raw = localStorage.getItem(STORAGE);
+    if (!raw) return null;
+    return parsePlan(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
 export function usePlan() {
   const [alliances, setAlliances] = useState<Alliance[]>(starter);
   const [owners, setOwners] = useState<Record<string, string>>({});
   const [brush, setBrush] = useState<string | null>("al1");
   const [ready, setReady] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState("");
+  const seen = useRef("");
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Saved;
-        if (Array.isArray(parsed.alliances) && parsed.alliances.length) {
-          const next = parsed.alliances
-            .filter((a) => a && typeof a.id === "string")
-            .slice(0, MAX_ALLIANCES)
-            .map((a, i) => ({
-              id: a.id,
-              tag: cleanTag(typeof a.tag === "string" ? a.tag : `A${i + 1}`) || `A${i + 1}`,
-              color: Number.isInteger(a.color) ? a.color : i,
-            }));
-          if (next.length) {
-            const colored = distinctColors(next);
-            setAlliances(colored);
-            const ids = new Set(next.map((a) => a.id));
-            const owned: Record<string, string> = {};
-            for (const [key, id] of Object.entries(parsed.owners ?? {})) {
-              if (ids.has(id) && OUTPOSTS.some((o) => o.id === key)) owned[key] = id;
-            }
-            setOwners(owned);
-            setBrush(colored[0].id);
-            const max = next.reduce((n, a) => {
-              const m = /^al(\d+)$/.exec(a.id);
-              return m ? Math.max(n, Number(m[1])) : n;
-            }, 3);
-            seq = max;
-          }
-        }
+    let cancel = false;
+    (async () => {
+      const local = readLocal();
+      const remote = await fetchRemotePlan().catch(() => null);
+      const chosen = newerPlan(local, remote);
+      if (cancel) return;
+      if (chosen && chosen.alliances.length) {
+        const colored = distinctColors(chosen.alliances);
+        setAlliances(colored);
+        setOwners(chosen.owners);
+        setBrush(colored[0]?.id ?? null);
+        setUpdatedAt(chosen.updatedAt);
+        const max = colored.reduce((n, a) => {
+          const m = /^al(\d+)$/.exec(a.id);
+          return m ? Math.max(n, Number(m[1])) : n;
+        }, 3);
+        seq = max;
+        seen.current = JSON.stringify({ alliances: colored, owners: chosen.owners });
       }
-    } catch {
-      /* ignore broken local storage */
-    }
-    setReady(true);
+      setReady(true);
+    })();
+    return () => {
+      cancel = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!ready) return;
-    localStorage.setItem(STORAGE, JSON.stringify({ alliances, owners }));
-  }, [alliances, owners, ready]);
+    const body = JSON.stringify({ alliances, owners });
+    const first = seen.current === "";
+    if (body === seen.current) return;
+    seen.current = body;
+    const stamp = first && updatedAt ? updatedAt : new Date().toISOString();
+    if (stamp !== updatedAt) setUpdatedAt(stamp);
+    localStorage.setItem(STORAGE, JSON.stringify({ alliances, owners, updatedAt: stamp }));
+  }, [alliances, owners, ready, updatedAt]);
 
   function setTag(id: string, value: string) {
     setAlliances((prev) => prev.map((a) => (a.id === id ? { ...a, tag: cleanTag(value) } : a)));
@@ -164,6 +167,12 @@ export function usePlan() {
     });
   }
 
+  function snapshot(): PlanFile {
+    const stamp = new Date().toISOString();
+    setUpdatedAt(stamp);
+    return { updatedAt: stamp, alliances, owners };
+  }
+
   return {
     alliances,
     owners,
@@ -177,6 +186,7 @@ export function usePlan() {
     clear,
     heldBy,
     ready,
+    snapshot,
   };
 }
 
