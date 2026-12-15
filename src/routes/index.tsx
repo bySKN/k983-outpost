@@ -1,0 +1,247 @@
+import { useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Plus, X } from "lucide-react";
+import { KingdomMap } from "@/components/kingdom-map";
+import {
+  ALLY_FILLS,
+  MAX_PER_ALLIANCE,
+  OUTPOSTS,
+  TYPE_ORDER,
+  TYPES,
+  bonusOf,
+  type Outpost,
+  type OutpostType,
+} from "@/lib/outposts";
+import { usePlan, MAX_ALLIANCES } from "@/lib/plan-store";
+
+export const Route = createFileRoute("/")({ component: Home });
+
+function Home() {
+  const plan = usePlan();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<OutpostType | "all">("all");
+  const [levelFilter, setLevelFilter] = useState<1 | 2 | 3 | 4 | "all">("all");
+  const [focusToken, setFocusToken] = useState(0);
+  const [notice, setNotice] = useState("");
+
+  const visible = (o: Outpost) =>
+    (typeFilter === "all" || o.type === typeFilter) && (levelFilter === "all" || o.lv === levelFilter);
+
+  const byAlliance = useMemo(
+    () =>
+      plan.alliances.map((a) => ({
+        alliance: a,
+        posts: OUTPOSTS.filter((o) => plan.owners[o.id] === a.id).sort(
+          (p, q) => TYPE_ORDER.indexOf(p.type) - TYPE_ORDER.indexOf(q.type) || q.lv - p.lv,
+        ),
+      })),
+    [plan.alliances, plan.owners],
+  );
+
+  function focus(id: string) {
+    setSelected(id);
+    setFocusToken((n) => n + 1);
+  }
+
+  function onPick(id: string) {
+    setSelected(id);
+    if (!plan.brush || plan.owners[id] === plan.brush) {
+      setNotice("");
+      return;
+    }
+    setNotice(plan.assign(id, plan.brush) ?? "");
+  }
+
+  function onInspect(id: string) {
+    setSelected(id);
+    setHover(id);
+    setNotice("");
+  }
+
+  function exportPlan() {
+    const rows = OUTPOSTS.flatMap((o) => {
+      const alliance = plan.alliances.find((a) => a.id === plan.owners[o.id]);
+      if (!alliance) return [];
+      return [
+        {
+          alliance: alliance.tag,
+          name: TYPES[o.type].name,
+          level: o.lv,
+          bonus: bonusOf(o),
+          x: o.x,
+          y: o.y,
+        },
+      ];
+    });
+    const payload = {
+      alliances: plan.alliances.map((a) => ({ name: a.tag, color: a.color })),
+      outposts: rows,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "outposts.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <main className="flex h-dvh flex-col overflow-hidden bg-paper">
+      <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+        <h1 className="shrink-0 text-sm font-semibold tracking-normal text-ink">Outposts</h1>
+        <button
+          type="button"
+          onClick={exportPlan}
+          className="h-7 shrink-0 rounded-md border border-line px-2 text-xs text-ink"
+        >
+          Export
+        </button>
+        <div className="ml-auto flex items-center gap-2 overflow-x-auto">
+          <div className="flex gap-1">
+            <FilterChip active={typeFilter === "all"} onClick={() => setTypeFilter("all")}>
+              All
+            </FilterChip>
+            {TYPE_ORDER.map((t) => (
+              <FilterChip key={t} active={typeFilter === t} onClick={() => setTypeFilter(t)}>
+                {TYPES[t].mark}
+              </FilterChip>
+            ))}
+          </div>
+          <span className="h-4 w-px shrink-0 bg-line" aria-hidden />
+          <div className="flex gap-1">
+            <span className="self-center pr-1 text-xs text-muted">Level</span>
+            <FilterChip active={levelFilter === "all"} onClick={() => setLevelFilter("all")}>
+              All
+            </FilterChip>
+            {([1, 2, 3, 4] as const).map((lv) => (
+              <FilterChip key={lv} active={levelFilter === lv} onClick={() => setLevelFilter(lv)}>
+                {String(lv)}
+              </FilterChip>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        <KingdomMap
+          owners={plan.owners}
+          alliances={plan.alliances}
+          selected={selected}
+          labelId={hover ?? selected}
+          visible={visible}
+          focusId={selected}
+          focusToken={focusToken}
+          onPick={onPick}
+          onInspect={onInspect}
+          onHover={setHover}
+        />
+        {notice && (
+          <p className="pointer-events-none absolute bottom-2 left-3 right-16 text-sm text-risk" role="status">
+            {notice}
+          </p>
+        )}
+      </div>
+
+      <section className="shrink-0 border-t border-line bg-panel">
+        <div className="ally-rail">
+          <div className="ally-rail-inner">
+          {byAlliance.map(({ alliance, posts }) => {
+            const on = plan.brush === alliance.id;
+            return (
+              <article
+                key={alliance.id}
+                className={`flex w-60 shrink-0 flex-col border-r border-line ${on ? "bg-paper" : ""}`}
+              >
+                <header className="flex items-center gap-1 px-2 py-1.5">
+                  <button
+                    type="button"
+                    aria-label={`Color ${alliance.tag}`}
+                    onClick={() => plan.cycleColor(alliance.id)}
+                    className="size-6 shrink-0 rounded-sm"
+                    style={{ background: ALLY_FILLS[alliance.color] }}
+                  />
+                  <input
+                    aria-label={`Tag ${alliance.tag}`}
+                    suppressHydrationWarning
+                    value={alliance.tag}
+                    maxLength={16}
+                    onChange={(e) => plan.setTag(alliance.id, e.target.value)}
+                    className="h-7 min-w-0 flex-1 bg-transparent font-sans text-sm font-semibold text-ink"
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => plan.setBrush(on ? null : alliance.id)}
+                    className={`h-7 rounded-md px-1.5 text-xs tabular-nums ${on ? "bg-accent text-accent-ink" : "text-muted"}`}
+                  >
+                    {posts.length}/{MAX_PER_ALLIANCE}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${alliance.tag}`}
+                    onClick={() => plan.removeAlliance(alliance.id)}
+                    className="ml-auto grid size-7 place-items-center text-muted"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </header>
+                <ul className="h-24 overflow-y-auto border-t border-line">
+                  {posts.length === 0 && <li className="px-2 py-2 text-xs text-muted">No outposts</li>}
+                  {posts.map((o) => (
+                    <li key={o.id}>
+                      <button
+                        type="button"
+                        onClick={() => focus(o.id)}
+                        className="grid w-full grid-cols-[2.25rem_1fr] px-2 py-1 text-left"
+                      >
+                        <span className="text-xs font-semibold text-ink tabular-nums">Lv.{o.lv}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs text-ink">{TYPES[o.type].name}</span>
+                          <span className="block truncate text-xs text-accent">{bonusOf(o)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })}
+          <button
+            type="button"
+            onClick={plan.addAlliance}
+            disabled={plan.alliances.length >= MAX_ALLIANCES}
+            className="grid w-24 shrink-0 place-items-center gap-1 text-xs text-muted disabled:opacity-40"
+          >
+            <Plus className="size-4" aria-hidden />
+            Alliance
+          </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`h-7 shrink-0 rounded-md border px-2 text-xs ${
+        active ? "border-accent bg-accent text-accent-ink" : "border-line text-muted"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}

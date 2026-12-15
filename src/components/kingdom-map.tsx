@@ -1,0 +1,373 @@
+import { useEffect, useRef, useState } from "react";
+import { Maximize2, Minus, Plus } from "lucide-react";
+import { ALLY_FILLS, OUTPOSTS, TYPES, bonusOf, shortBonus, type Outpost } from "@/lib/outposts";
+import type { Alliance } from "@/lib/plan-store";
+
+type Vb = [number, number, number, number];
+
+const S = Math.SQRT1_2;
+const FULL: Vb = [-960, -960, 1920, 1920];
+
+function toScreen(gx: number, gy: number): [number, number] {
+  return [S * (gx - gy), -S * (gx + gy - 1199)];
+}
+
+function centerOf(o: Outpost): [number, number] {
+  return toScreen(o.x + 1.5, o.y + 1.5);
+}
+
+export function KingdomMap({
+  owners,
+  alliances,
+  selected,
+  labelId,
+  visible,
+  focusId,
+  focusToken,
+  onPick,
+  onInspect,
+  onHover,
+}: {
+  owners: Record<string, string>;
+  alliances: Alliance[];
+  selected: string | null;
+  labelId: string | null;
+  visible: (o: Outpost) => boolean;
+  focusId: string | null;
+  focusToken: number;
+  onPick: (id: string) => void;
+  onInspect: (id: string) => void;
+  onHover: (id: string | null) => void;
+}) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ x: number; y: number; vb: Vb; moved: boolean } | null>(null);
+  const hoverRef = useRef<string | null>(null);
+  const [vb, setVb] = useState<Vb>(FULL);
+  const [fit, setFit] = useState(640);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [flash, setFlash] = useState("");
+  const vbRef = useRef(vb);
+  vbRef.current = vb;
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const measure = () => {
+      const rect = svg.getBoundingClientRect();
+      setFit(Math.max(1, Math.min(rect.width || 640, rect.height || 640)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!focusId || focusToken === 0) return;
+    const o = OUTPOSTS.find((item) => item.id === focusId);
+    if (!o) return;
+    const [sx, sy] = centerOf(o);
+    setVb([sx - 180, sy - 180, 360, 360]);
+  }, [focusToken, focusId]);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const p = svgPoint(svg, e.clientX, e.clientY);
+      setVb((cur) => zoomAt(cur, e.deltaY > 0 ? 1.18 : 1 / 1.18, p.x, p.y));
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const u = vb[2] / fit;
+  const spots = OUTPOSTS.map((o) => {
+    const [sx, sy] = centerOf(o);
+    return { o, sx, sy, show: visible(o) };
+  });
+  const labeled = spots.find((s) => s.o.id === labelId) ?? null;
+
+  function gapPx(index: number) {
+    const a = spots[index];
+    let near = Infinity;
+    for (let j = 0; j < spots.length; j++) {
+      if (j === index || !spots[j].show) continue;
+      near = Math.min(near, Math.hypot(a.sx - spots[j].sx, a.sy - spots[j].sy));
+    }
+    return near / u;
+  }
+
+  function hit(clientX: number, clientY: number) {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const p = svgPoint(svg, clientX, clientY);
+    const reach = Math.max(14 * u, vbRef.current[2] / 70);
+    let best: { id: string; d: number } | null = null;
+    for (const o of OUTPOSTS) {
+      if (!visible(o)) continue;
+      const [sx, sy] = centerOf(o);
+      const d = Math.hypot(sx - p.x, sy - p.y);
+      if (d < reach && (!best || d < best.d)) best = { id: o.id, d };
+    }
+    return best?.id ?? null;
+  }
+
+  async function copyValue(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = value;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.left = "-9999px";
+      document.body.appendChild(field);
+      field.select();
+      document.execCommand("copy");
+      field.remove();
+    }
+    setFlash(`Copied ${label}`);
+    setMenu(null);
+    window.setTimeout(() => setFlash(""), 1400);
+  }
+
+  const picked = menu ? OUTPOSTS.find((o) => o.id === menu.id) : null;
+
+  return (
+    <div
+      className="relative h-full min-h-0 overflow-hidden bg-map"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        setMenu(null);
+      }}
+    >
+      <svg
+        ref={svgRef}
+        role="img"
+        aria-label="Kingdom map with outposts"
+        viewBox={vb.join(" ")}
+        className="block h-full w-full touch-none cursor-grab active:cursor-grabbing"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          const id = hit(e.clientX, e.clientY);
+          if (!id) {
+            setMenu(null);
+            return;
+          }
+          onHover(id);
+          onInspect(id);
+          const rect = e.currentTarget.getBoundingClientRect();
+          let x = e.clientX - rect.left;
+          let y = e.clientY - rect.top;
+          if (x > rect.width - 152) x = Math.max(8, rect.width - 152);
+          if (y > rect.height - 80) y = Math.max(8, y - 80);
+          setMenu({ id, x, y });
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, vb: vbRef.current, moved: false };
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (d) {
+            const dx = e.clientX - d.x;
+            const dy = e.clientY - d.y;
+            if (dx * dx + dy * dy > 36) {
+              if (!d.moved) {
+                d.moved = true;
+                hoverRef.current = null;
+                onHover(null);
+              }
+            }
+            if (!d.moved) return;
+            const rect = svgRef.current?.getBoundingClientRect();
+            if (!rect?.width) return;
+            const k = d.vb[2] / Math.min(rect.width, rect.height);
+            const next: Vb = [d.vb[0] - dx * k, d.vb[1] - dy * k, d.vb[2], d.vb[3]];
+            vbRef.current = next;
+            setVb(next);
+            return;
+          }
+          if (menu) return;
+          const id = hit(e.clientX, e.clientY);
+          if (id !== hoverRef.current) {
+            hoverRef.current = id;
+            onHover(id);
+          }
+        }}
+        onPointerUp={(e) => {
+          const d = drag.current;
+          drag.current = null;
+          if (!d || d.moved) return;
+          const id = hit(e.clientX, e.clientY);
+          if (id) onPick(id);
+        }}
+        onPointerLeave={() => {
+          hoverRef.current = null;
+          onHover(null);
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+      >
+        <g transform={`matrix(${S} ${-S} ${-S} ${-S} 0 ${1199 * S})`}>
+          <image href="/map/base.png" x={0} y={0} width={1200} height={1200} preserveAspectRatio="none" className="map-pixel" />
+        </g>
+        {spots.map((s, index) => {
+          const { o, sx, sy, show } = s;
+          const owner = alliances.find((a) => a.id === owners[o.id]);
+          const on = selected === o.id || labelId === o.id;
+          const gap = show ? gapPx(index) : 28;
+          const r = Math.max(5, Math.min(15, gap * 0.26)) * u;
+          const caption = show && (on || gap > 92);
+          return (
+            <g key={o.id} opacity={show ? 1 : 0.16}>
+              {o.lv === 4 && show && (
+                <circle cx={sx} cy={sy} r={r * 1.4} fill="none" stroke="var(--color-l4)" strokeWidth={Math.max(u, r * 0.12)} />
+              )}
+              <circle
+                cx={sx}
+                cy={sy}
+                r={r}
+                fill={owner ? ALLY_FILLS[owner.color] : "var(--color-panel)"}
+                stroke={on ? "var(--color-accent)" : "var(--color-ink)"}
+                strokeWidth={on ? Math.max(1.2 * u, r * 0.18) : Math.max(u, r * 0.1)}
+              />
+              <text
+                x={sx}
+                y={sy + r * 0.35}
+                textAnchor="middle"
+                fontSize={r * 0.95}
+                fontWeight={700}
+                fill={owner ? "var(--color-paper)" : "var(--color-ink)"}
+              >
+                {o.lv}
+              </text>
+              {caption && (
+                <text
+                  x={sx}
+                  y={sy + r + 12 * u}
+                  textAnchor="middle"
+                  fontSize={11 * u}
+                  fontWeight={700}
+                  fill="var(--color-ink)"
+                >
+                  {shortBonus(o)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {labeled && labeled.show && (
+          <Plate
+            outpost={labeled.o}
+            owner={alliances.find((a) => a.id === owners[labeled.o.id])?.tag}
+            u={u}
+            at={[labeled.sx, labeled.sy]}
+          />
+        )}
+      </svg>
+      {picked && menu && (
+        <div
+          className="absolute z-20 w-36 overflow-hidden rounded-md border border-line bg-paper"
+          style={{ left: menu.x, top: menu.y }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="block h-9 w-full px-3 text-left text-sm text-ink"
+            onClick={() => copyValue(String(picked.x), `X ${picked.x}`)}
+          >
+            Copy X {picked.x}
+          </button>
+          <button
+            type="button"
+            className="block h-9 w-full border-t border-line px-3 text-left text-sm text-ink"
+            onClick={() => copyValue(String(picked.y), `Y ${picked.y}`)}
+          >
+            Copy Y {picked.y}
+          </button>
+        </div>
+      )}
+      {flash && <p className="pointer-events-none absolute bottom-2 left-3 text-sm text-accent">{flash}</p>}
+      <div className="pointer-events-none absolute top-2 right-2 grid gap-1">
+        <button
+          type="button"
+          className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"
+          aria-label="Zoom in"
+          onClick={() => setVb((cur) => zoomAt(cur, 1 / 1.35, cur[0] + cur[2] / 2, cur[1] + cur[3] / 2))}
+        >
+          <Plus className="size-4" />
+        </button>
+        <button
+          type="button"
+          className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"
+          aria-label="Zoom out"
+          onClick={() => setVb((cur) => zoomAt(cur, 1.35, cur[0] + cur[2] / 2, cur[1] + cur[3] / 2))}
+        >
+          <Minus className="size-4" />
+        </button>
+        <button
+          type="button"
+          className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"
+          aria-label="Whole map"
+          onClick={() => setVb(FULL)}
+        >
+          <Maximize2 className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Plate({
+  outpost,
+  owner,
+  u,
+  at,
+}: {
+  outpost: Outpost;
+  owner?: string;
+  u: number;
+  at: [number, number];
+}) {
+  const title = `${TYPES[outpost.type].name} · Lv. ${outpost.lv}`;
+  const bonus = bonusOf(outpost);
+  const who = owner ?? "Unassigned";
+  const fs = 13 * u;
+  const w = Math.max(title.length, bonus.length, who.length) * fs * 0.56 + fs;
+  const h = fs * 3.15;
+  const y = at[1] - h - 18 * u;
+  return (
+    <g transform={`translate(${at[0]} ${y})`} pointerEvents="none">
+      <rect x={-w / 2} y={0} width={w} height={h} rx={fs * 0.28} fill="var(--color-paper)" stroke="var(--color-line)" strokeWidth={u} />
+      <text x={0} y={fs * 1.05} textAnchor="middle" fontSize={fs} fontWeight={700} fill="var(--color-ink)">
+        {title}
+      </text>
+      <text x={0} y={fs * 2.05} textAnchor="middle" fontSize={fs * 0.92} fontWeight={700} fill="var(--color-accent)">
+        {bonus}
+      </text>
+      <text x={0} y={fs * 2.9} textAnchor="middle" fontSize={fs * 0.78} fill="var(--color-muted)">
+        {who}
+      </text>
+    </g>
+  );
+}
+
+function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
+  const pt = svg.createSVGPoint();
+  pt.x = clientX;
+  pt.y = clientY;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return { x: 0, y: 0 };
+  return pt.matrixTransform(ctm.inverse());
+}
+
+function zoomAt(vb: Vb, factor: number, u: number, v: number): Vb {
+  const nw = Math.min(Math.max(vb[2] * factor, 90), 2100);
+  const k = nw / vb[2];
+  return [u - (u - vb[0]) * k, v - (v - vb[1]) * k, nw, nw];
+}
