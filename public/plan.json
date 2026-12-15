@@ -1,5 +1,23 @@
 {
-  "updatedAt": "",
-  "alliances": [],
-  "owners": {}
+  "updatedAt": "2026-12-15T23:22:44.189Z",
+  "alliances": [
+    {
+      "id": "al1",
+      "tag": "TNT",
+      "color": 0
+    },
+    {
+      "id": "al2",
+      "tag": "A2",
+      "color": 1
+    },
+    {
+      "id": "al3",
+      "tag": "A3",
+      "color": 2
+    }
+  ],
+  "owners": {
+    "588/867": "al1"
+  }
 }
