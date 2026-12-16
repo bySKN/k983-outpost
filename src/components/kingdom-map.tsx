@@ -40,7 +40,9 @@ export function KingdomMap({
   onHover: (id: string | null) => void;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ x: number; y: number; vb: Vb; moved: boolean } | null>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const ptrs = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ vb: Vb; pts: { x: number; y: number }[]; moved: boolean } | null>(null);
   const hoverRef = useRef<string | null>(null);
   const [vb, setVb] = useState<Vb>(FULL);
   const [fit, setFit] = useState(640);
@@ -79,7 +81,13 @@ export function KingdomMap({
       setVb((cur) => zoomAt(cur, e.deltaY > 0 ? 1.18 : 1 / 1.18, p.x, p.y));
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
-    return () => svg.removeEventListener("wheel", onWheel);
+    const surface = surfaceRef.current;
+    const blockTouch = (event: TouchEvent) => event.preventDefault();
+    surface?.addEventListener("touchmove", blockTouch, { passive: false });
+    return () => {
+      svg.removeEventListener("wheel", onWheel);
+      surface?.removeEventListener("touchmove", blockTouch);
+    };
   }, []);
 
   const u = vb[2] / fit;
@@ -99,6 +107,52 @@ export function KingdomMap({
     return near / u;
   }
 
+  function arm(first: boolean) {
+    const pts = [...ptrs.current.values()].slice(0, 2).map((p) => ({ x: p.x, y: p.y }));
+    gesture.current = {
+      vb: [...vbRef.current] as Vb,
+      pts,
+      moved: first ? false : true,
+    };
+  }
+
+  function track() {
+    const g = gesture.current;
+    const surface = surfaceRef.current;
+    if (!g || !surface || g.pts.length === 0) return;
+    const rect = surface.getBoundingClientRect();
+    const live = [...ptrs.current.values()].slice(0, 2);
+    const k = g.vb[2] / Math.min(rect.width, rect.height);
+    if (live.length < 2 || g.pts.length < 2) {
+      const dx = live[0].x - g.pts[0].x;
+      const dy = live[0].y - g.pts[0].y;
+      if (dx * dx + dy * dy > 64) g.moved = true;
+      if (!g.moved) return;
+      const next: Vb = [g.vb[0] - dx * k, g.vb[1] - dy * k, g.vb[2], g.vb[3]];
+      vbRef.current = next;
+      setVb(next);
+      return;
+    }
+    g.moved = true;
+    const startGap = Math.hypot(g.pts[1].x - g.pts[0].x, g.pts[1].y - g.pts[0].y) || 1;
+    const gap = Math.hypot(live[1].x - live[0].x, live[1].y - live[0].y) || 1;
+    const mid0x = (g.pts[0].x + g.pts[1].x) / 2;
+    const mid0y = (g.pts[0].y + g.pts[1].y) / 2;
+    const mid1x = (live[0].x + live[1].x) / 2;
+    const mid1y = (live[0].y + live[1].y) / 2;
+    const ax = g.vb[0] + g.vb[2] / 2 + (mid0x - rect.left - rect.width / 2) * k;
+    const ay = g.vb[1] + g.vb[3] / 2 + (mid0y - rect.top - rect.height / 2) * k;
+    const w = Math.min(Math.max(g.vb[2] * (startGap / gap), 90), 2100);
+    const k1 = w / Math.min(rect.width, rect.height);
+    const next: Vb = [
+      ax - w / 2 - (mid1x - rect.left - rect.width / 2) * k1,
+      ay - w / 2 - (mid1y - rect.top - rect.height / 2) * k1,
+      w,
+      w,
+    ];
+    vbRef.current = next;
+    setVb(next);
+  }
   function hit(clientX: number, clientY: number) {
     const svg = svgRef.current;
     if (!svg) return null;
@@ -137,10 +191,49 @@ export function KingdomMap({
 
   return (
     <div
-      className="map-surface relative h-full min-h-0 overflow-hidden bg-map"
+      className="map-surface relative h-full min-h-0 cursor-grab touch-none overflow-hidden bg-map active:cursor-grabbing"
+      ref={surfaceRef}
       onPointerDown={(e) => {
-        if (e.button !== 0) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if ((e.target as HTMLElement).closest("button")) return;
+        e.preventDefault();
+        surfaceRef.current?.setPointerCapture(e.pointerId);
+        ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         setMenu(null);
+        window.getSelection()?.removeAllRanges();
+        arm(ptrs.current.size === 1);
+      }}
+      onPointerMove={(e) => {
+        if (!ptrs.current.has(e.pointerId)) {
+          if (e.pointerType !== "mouse" || ptrs.current.size > 0 || menu) return;
+          const id = hit(e.clientX, e.clientY);
+          if (id !== hoverRef.current) {
+            hoverRef.current = id;
+            onHover(id);
+          }
+          return;
+        }
+        ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (e.pointerType !== "mouse") onHover(null);
+        track();
+      }}
+      onPointerUp={(e) => {
+        const moved = gesture.current?.moved ?? false;
+        ptrs.current.delete(e.pointerId);
+        if (ptrs.current.size === 0) {
+          gesture.current = null;
+          if (!moved) {
+            const id = hit(e.clientX, e.clientY);
+            if (id) onPick(id);
+          }
+          return;
+        }
+        arm(false);
+      }}
+      onPointerCancel={(e) => {
+        ptrs.current.delete(e.pointerId);
+        if (ptrs.current.size === 0) gesture.current = null;
+        else arm(false);
       }}
     >
       <svg
@@ -148,7 +241,7 @@ export function KingdomMap({
         role="img"
         aria-label="Kingdom map with outposts"
         viewBox={vb.join(" ")}
-        className="block h-full w-full touch-none cursor-grab select-none active:cursor-grabbing"
+        className="block h-full w-full select-none"
         onContextMenu={(e) => {
           e.preventDefault();
           const id = hit(e.clientX, e.clientY);
@@ -164,56 +257,6 @@ export function KingdomMap({
           if (x > rect.width - 152) x = Math.max(8, rect.width - 152);
           if (y > rect.height - 80) y = Math.max(8, y - 80);
           setMenu({ id, x, y });
-        }}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          e.preventDefault();
-          window.getSelection()?.removeAllRanges();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, vb: vbRef.current, moved: false };
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (d) {
-            const dx = e.clientX - d.x;
-            const dy = e.clientY - d.y;
-            if (dx * dx + dy * dy > 36) {
-              if (!d.moved) {
-                d.moved = true;
-                hoverRef.current = null;
-                onHover(null);
-                window.getSelection()?.removeAllRanges();
-              }
-            }
-            if (!d.moved) return;
-            const rect = svgRef.current?.getBoundingClientRect();
-            if (!rect?.width) return;
-            const k = d.vb[2] / Math.min(rect.width, rect.height);
-            const next: Vb = [d.vb[0] - dx * k, d.vb[1] - dy * k, d.vb[2], d.vb[3]];
-            vbRef.current = next;
-            setVb(next);
-            return;
-          }
-          if (menu) return;
-          const id = hit(e.clientX, e.clientY);
-          if (id !== hoverRef.current) {
-            hoverRef.current = id;
-            onHover(id);
-          }
-        }}
-        onPointerUp={(e) => {
-          const d = drag.current;
-          drag.current = null;
-          if (!d || d.moved) return;
-          const id = hit(e.clientX, e.clientY);
-          if (id) onPick(id);
-        }}
-        onPointerLeave={() => {
-          hoverRef.current = null;
-          onHover(null);
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
         }}
       >
         <g transform={`matrix(${S} ${-S} ${-S} ${-S} 0 ${1199 * S})`}>
@@ -297,7 +340,7 @@ export function KingdomMap({
         </div>
       )}
       {flash && <p className="pointer-events-none absolute bottom-2 left-3 text-sm text-accent">{flash}</p>}
-      <div className="pointer-events-none absolute top-2 right-2 grid gap-1">
+      <div className="pointer-events-none absolute top-2 right-2 grid gap-1" onPointerDown={(e) => e.stopPropagation()}>
         <button
           type="button"
           className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"

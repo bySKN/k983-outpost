@@ -171,7 +171,7 @@ function Home() {
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-paper">
-      <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+      <header className="hidden shrink-0 items-center gap-2 border-b border-line px-3 py-2 md:flex">
         <h1 className="shrink-0 text-sm font-semibold tracking-normal text-ink">Outposts</h1>
         <button
           type="button"
@@ -255,7 +255,11 @@ function Home() {
           onHover={setHover}
         />
         {plan.ready && plan.alliances.length > 0 && (
-          <aside className="absolute top-2 left-2 z-10 max-h-[75%] w-36 overflow-y-auto rounded-md border border-line bg-paper">
+          <aside
+            className="absolute top-2 left-2 z-10 max-h-[42%] w-32 overflow-y-auto rounded-md border border-line bg-paper md:max-h-[75%] md:w-36"
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{ touchAction: "pan-y" }}
+          >
             <button
               type="button"
               onClick={() => setAllyFilter("all")}
@@ -284,7 +288,7 @@ function Home() {
         )}
       </div>
 
-      <section className="shrink-0 border-t border-line bg-panel">
+      <section className="hidden shrink-0 border-t border-line bg-panel md:block">
         <div className="ally-rail">
           <div className="ally-rail-inner">
           {!plan.ready && <p className="px-3 py-6 text-sm text-muted">Loading the saved plan…</p>}
