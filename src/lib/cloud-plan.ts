@@ -55,20 +55,41 @@ export function parsePlan(raw: unknown): PlanFile | null {
   };
 }
 
-export async function fetchRemotePlan(): Promise<PlanFile | null> {
-  const response = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main&t=${Date.now()}`, {
+async function loadPlanFrom(url: string, headers?: Record<string, string>): Promise<PlanFile | null> {
+  const response = await fetch(url, {
     cache: "no-store",
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
+    headers,
+    signal: AbortSignal.timeout(8000),
   });
-  if (response.status === 404) return null;
   if (!response.ok) return null;
-  const body = (await response.json()) as { content?: string; encoding?: string };
-  if (body.encoding !== "base64" || typeof body.content !== "string") return null;
-  const text = decodeURIComponent(escape(atob(body.content.replace(/\n/g, ""))));
-  return parsePlan(JSON.parse(text));
+  const data = (await response.json()) as { encoding?: string; content?: string };
+  if (data?.encoding === "base64" && typeof data.content === "string") {
+    const text = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ""))));
+    return parsePlan(JSON.parse(text));
+  }
+  return parsePlan(data);
+}
+
+function newerPlan(a: PlanFile, b: PlanFile) {
+  return a.updatedAt >= b.updatedAt ? a : b;
+}
+
+export async function fetchRemotePlan(): Promise<PlanFile | null> {
+  const stamp = Date.now();
+  const base = import.meta.env.BASE_URL || "/";
+  const token = tokenStored();
+  const jobs = [
+    loadPlanFrom(`${base}plan.json?t=${stamp}`),
+    loadPlanFrom(`https://raw.githubusercontent.com/${REPO}/main/${FILE}?t=${stamp}`),
+    loadPlanFrom(
+      `https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main&t=${stamp}`,
+      token ? { Authorization: `Bearer ${token}` } : undefined,
+    ),
+  ];
+  const results = await Promise.all(jobs.map((job) => job.catch(() => null)));
+  const plans = results.filter((plan): plan is PlanFile => Boolean(plan?.updatedAt));
+  if (!plans.length) throw new Error("Could not load the online plan.");
+  return plans.reduce(newerPlan);
 }
 
 /** The saved online plan is the shared order. A phone must not keep an older local list. */
@@ -113,7 +134,6 @@ export async function saveRemotePlan(plan: PlanFile, token: string, loadedAt: st
   const auth = token.trim();
   if (!auth) throw new Error("Add a GitHub token first.");
   const headers = {
-    Accept: "application/vnd.github+json",
     Authorization: `Bearer ${auth}`,
     "X-GitHub-Api-Version": "2022-11-28",
   };
