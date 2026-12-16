@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchRemotePlan, newerPlan, parsePlan, type PlanFile } from "@/lib/cloud-plan";
+import { fetchRemotePlan, parsePlan, planToShow, type PlanFile } from "@/lib/cloud-plan";
 import {
   ALLY_FILLS,
   MAX_PER_ALLIANCE,
@@ -69,6 +69,7 @@ export function usePlan() {
   const [brush, setBrush] = useState<string | null>("al1");
   const [ready, setReady] = useState(false);
   const [updatedAt, setUpdatedAt] = useState("");
+  const [loadedAt, setLoadedAt] = useState("");
   const seen = useRef("");
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export function usePlan() {
     (async () => {
       const local = readLocal();
       const remote = await fetchRemotePlan().catch(() => null);
-      const chosen = newerPlan(local, remote);
+      const chosen = planToShow(local, remote);
       if (cancel) return;
       if (chosen && chosen.alliances.length) {
         const colored = distinctColors(chosen.alliances);
@@ -84,6 +85,7 @@ export function usePlan() {
         setOwners(chosen.owners);
         setBrush(colored[0]?.id ?? null);
         setUpdatedAt(chosen.updatedAt);
+        setLoadedAt(remote?.updatedAt ? remote.updatedAt : "");
         const max = colored.reduce((n, a) => {
           const m = /^al(\d+)$/.exec(a.id);
           return m ? Math.max(n, Number(m[1])) : n;
@@ -186,6 +188,7 @@ export function usePlan() {
     clear,
     heldBy,
     ready,
+    loadedAt,
     snapshot,
   };
 }

@@ -56,25 +56,28 @@ export function parsePlan(raw: unknown): PlanFile | null {
 }
 
 export async function fetchRemotePlan(): Promise<PlanFile | null> {
-  const response = await fetch(
-    `https://raw.githubusercontent.com/${REPO}/main/${FILE}?t=${Date.now()}`,
-  );
+  const response = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main`, {
+    cache: "no-store",
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+  });
   if (response.status === 404) return null;
   if (!response.ok) return null;
-  return parsePlan(await response.json());
+  const body = (await response.json()) as { content?: string; encoding?: string };
+  if (body.encoding !== "base64" || typeof body.content !== "string") return null;
+  const text = decodeURIComponent(escape(atob(body.content.replace(/\n/g, ""))));
+  return parsePlan(JSON.parse(text));
 }
 
-export function newerPlan(local: PlanFile | null, remote: PlanFile | null): PlanFile | null {
-  const localScore = local ? Object.keys(local.owners).length : -1;
-  const remoteScore = remote ? Object.keys(remote.owners).length : -1;
-  if (remoteScore < 0) return local;
-  if (localScore < 0) return remote;
-  if (remoteScore === 0 && localScore > 0) return local;
-  if (localScore === 0 && remoteScore > 0) return remote;
-  return (remote?.updatedAt ?? "") >= (local?.updatedAt ?? "") ? remote : local;
+/** A plan that was saved online wins. Local data is only a fallback when GitHub has no save. */
+export function planToShow(local: PlanFile | null, remote: PlanFile | null): PlanFile | null {
+  if (remote?.updatedAt) return remote;
+  return local;
 }
 
-export async function saveRemotePlan(plan: PlanFile, token: string) {
+export async function saveRemotePlan(plan: PlanFile, token: string, loadedAt: string) {
   const auth = token.trim();
   if (!auth) throw new Error("Add a GitHub token first.");
   const headers = {
@@ -82,13 +85,25 @@ export async function saveRemotePlan(plan: PlanFile, token: string) {
     Authorization: `Bearer ${auth}`,
     "X-GitHub-Api-Version": "2022-11-28",
   };
-  const current = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main`, { headers });
+  const current = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main`, {
+    cache: "no-store",
+    headers,
+  });
   let sha: string | undefined;
   if (current.ok) {
-    const body = (await current.json()) as { sha?: string };
+    const body = (await current.json()) as { sha?: string; content?: string; encoding?: string };
     sha = body.sha;
+    if (body.encoding === "base64" && typeof body.content === "string") {
+      const text = decodeURIComponent(escape(atob(body.content.replace(/\n/g, ""))));
+      const existing = parsePlan(JSON.parse(text));
+      if ((existing?.updatedAt ?? "") !== loadedAt) {
+        throw new Error("The online plan changed. Reload the page before saving.");
+      }
+    }
   } else if (current.status !== 404) {
     throw new Error("GitHub could not read the saved plan.");
+  } else if (loadedAt) {
+    throw new Error("The online plan changed. Reload the page before saving.");
   }
   const content = btoa(unescape(encodeURIComponent(JSON.stringify(plan, null, 2))));
   const saved = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}`, {

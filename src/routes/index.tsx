@@ -131,7 +131,7 @@ function Home() {
     }
     setSaving(true);
     try {
-      await saveRemotePlan(plan.snapshot(), auth);
+      await saveRemotePlan(plan.snapshot(), auth, plan.loadedAt);
       setNotice("Saved online. It survives if this page goes offline.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Save failed.");
