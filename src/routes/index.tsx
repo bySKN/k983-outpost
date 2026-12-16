@@ -302,6 +302,7 @@ function Home() {
           onHover={setHover}
         />
         <ToolsMenu
+          className="absolute top-2 right-12 z-30 hidden md:block"
           saving={saving}
           canSave={!stale && canEdit && plan.ready && !plan.loadError}
           token={token}
@@ -320,16 +321,16 @@ function Home() {
         )}
         {plan.ready && plan.alliances.length > 0 && (
           <aside
-            className="absolute top-2 left-2 z-10 max-h-[42%] w-32 overflow-y-auto rounded-md border border-line bg-paper md:max-h-[75%] md:w-36"
+            className="legend-scroll absolute top-2 left-2 z-10 flex max-w-[calc(100%-4.75rem)] overflow-x-auto rounded-md border border-line bg-paper md:max-h-[75%] md:w-36 md:max-w-none md:flex-col md:overflow-x-hidden md:overflow-y-auto"
             onPointerDown={(e) => e.stopPropagation()}
-            style={{ touchAction: "pan-y" }}
           >
             <button
               type="button"
               onClick={() => setAllyFilter("all")}
-              className={`flex h-7 w-full items-center gap-1.5 px-2 text-left text-xs ${allyFilter === "all" ? "bg-accent text-accent-ink" : "text-muted"}`}
+              className={`flex h-7 shrink-0 items-center gap-1.5 px-2 text-left text-xs md:w-full ${allyFilter === "all" ? "bg-accent text-accent-ink" : "text-muted"}`}
             >
-              <span className="min-w-0 flex-1 truncate">All alliances</span>
+              <span className="md:hidden">All</span>
+              <span className="hidden min-w-0 flex-1 truncate md:block">All alliances</span>
               <span className="tabular-nums">{byAlliance.reduce((n, row) => n + row.posts.length, 0)}</span>
             </button>
             {byAlliance.map(({ alliance, posts }) => (
@@ -337,10 +338,10 @@ function Home() {
                 key={alliance.id}
                 type="button"
                 onClick={() => setAllyFilter((cur) => (cur === alliance.id ? "all" : alliance.id))}
-                className={`flex h-7 w-full items-center gap-1.5 px-2 text-left text-xs ${allyFilter === alliance.id ? "bg-panel text-ink" : "text-ink"}`}
+                className={`flex h-7 shrink-0 items-center gap-1.5 px-2 text-left text-xs md:w-full ${allyFilter === alliance.id ? "bg-panel text-ink" : "text-ink"}`}
               >
                 <span className="size-2.5 shrink-0 rounded-sm" style={{ background: ALLY_FILLS[alliance.color] }} />
-                <span className="min-w-0 flex-1 truncate">{alliance.tag}</span>
+                <span className="max-w-16 truncate md:max-w-none md:min-w-0 md:flex-1">{alliance.tag}</span>
                 <span className="tabular-nums text-muted">{posts.length}</span>
               </button>
             ))}
@@ -455,6 +456,7 @@ function Home() {
 }
 
 function ToolsMenu({
+  className,
   saving,
   canSave,
   token,
@@ -463,6 +465,7 @@ function ToolsMenu({
   onImport,
   onSave,
 }: {
+  className?: string;
   saving: boolean;
   canSave: boolean;
   token: string;
@@ -474,7 +477,7 @@ function ToolsMenu({
   const [open, setOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="absolute top-2 right-12 z-30" onPointerDown={(e) => e.stopPropagation()}>
+    <div className={className} onPointerDown={(e) => e.stopPropagation()}>
       <button
         type="button"
         aria-label="Menu"

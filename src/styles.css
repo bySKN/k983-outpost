@@ -87,6 +87,16 @@
   border-radius: 999px;
 }
 
+.legend-scroll {
+  touch-action: pan-x;
+}
+
+@media (min-width: 768px) {
+  .legend-scroll {
+    touch-action: pan-y;
+  }
+}
+
 .ally-rail-inner {
   display: flex;
   width: max-content;
