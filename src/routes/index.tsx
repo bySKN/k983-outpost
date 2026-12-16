@@ -27,6 +27,7 @@ function Home() {
   const [notice, setNotice] = useState("");
   const [token, setToken] = useState("");
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     setToken(tokenStored());
@@ -49,6 +50,33 @@ function Home() {
   function focus(id: string) {
     setSelected(id);
     setFocusToken((n) => n + 1);
+  }
+
+  function searchCoords() {
+    const nums = query.match(/-?\d+/g)?.map(Number) ?? [];
+    if (nums.length < 2) {
+      setNotice("Enter X and Y, for example 816 717.");
+      return;
+    }
+    const [x, y] = nums;
+    const exact = OUTPOSTS.find((o) => o.x === x && o.y === y);
+    let hit = exact ?? null;
+    if (!hit) {
+      let best = Infinity;
+      for (const o of OUTPOSTS) {
+        const d = (o.x - x) ** 2 + (o.y - y) ** 2;
+        if (d < best) {
+          best = d;
+          hit = o;
+        }
+      }
+    }
+    if (!hit) return;
+    setTypeFilter("all");
+    setLevelFilter("all");
+    focus(hit.id);
+    const where = `${TYPES[hit.type].name} Lv.${hit.lv} · ${hit.x}, ${hit.y}`;
+    setNotice(exact ? where : `No exact match. Nearest is ${where}.`);
   }
 
   function onPick(id: string) {
@@ -143,6 +171,21 @@ function Home() {
           autoComplete="off"
           className="h-7 w-28 shrink-0 rounded-md border border-line bg-transparent px-2 text-xs text-ink"
         />
+        <form
+          className="flex shrink-0"
+          onSubmit={(e) => {
+            e.preventDefault();
+            searchCoords();
+          }}
+        >
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="X Y"
+            aria-label="Search coordinates"
+            className="h-7 w-24 rounded-md border border-line bg-transparent px-2 text-xs text-ink tabular-nums"
+          />
+        </form>
         <div className="ml-auto flex items-center gap-2 overflow-x-auto">
           <div className="flex gap-1">
             <FilterChip active={typeFilter === "all"} onClick={() => setTypeFilter("all")}>
@@ -235,17 +278,27 @@ function Home() {
                 <ul className="h-24 overflow-y-auto border-t border-line">
                   {posts.length === 0 && <li className="px-2 py-2 text-xs text-muted">No outposts</li>}
                   {posts.map((o) => (
-                    <li key={o.id}>
+                    <li key={o.id} className="flex items-stretch">
                       <button
                         type="button"
                         onClick={() => focus(o.id)}
-                        className="grid w-full grid-cols-[2.25rem_1fr] px-2 py-1 text-left"
+                        className="grid min-w-0 flex-1 grid-cols-[2.25rem_1fr] px-2 py-1 text-left"
                       >
                         <span className="text-xs font-semibold text-ink tabular-nums">Lv.{o.lv}</span>
                         <span className="min-w-0">
                           <span className="block truncate text-xs text-ink">{TYPES[o.type].name}</span>
-                          <span className="block truncate text-xs text-accent">{bonusOf(o)}</span>
+                          <span className="block truncate text-xs text-accent">
+                            {bonusOf(o)} · {o.x},{o.y}
+                          </span>
                         </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${TYPES[o.type].name} from ${alliance.tag}`}
+                        onClick={() => plan.clear(o.id)}
+                        className="grid w-7 shrink-0 place-items-center text-muted"
+                      >
+                        <X className="size-3" />
                       </button>
                     </li>
                   ))}
