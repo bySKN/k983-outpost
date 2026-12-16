@@ -120,4 +120,25 @@ export async function saveRemotePlan(plan: PlanFile, token: string, loadedAt: st
     const detail = (await saved.json().catch(() => null)) as { message?: string } | null;
     throw new Error(detail?.message || "GitHub rejected the save.");
   }
+  const committed = (await saved.json()) as { commit?: { sha?: string } };
+  const commit = committed.commit?.sha;
+  if (!commit) throw new Error("GitHub did not confirm the save.");
+  const check = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=${commit}`, {
+    cache: "no-store",
+    headers,
+  });
+  if (!check.ok) throw new Error("GitHub accepted the save, but it could not be read back.");
+  const stored = (await check.json()) as { content?: string; encoding?: string };
+  if (stored.encoding !== "base64" || typeof stored.content !== "string") {
+    throw new Error("GitHub accepted the save, but it could not be read back.");
+  }
+  const text = decodeURIComponent(escape(atob(stored.content.replace(/\n/g, ""))));
+  const written = parsePlan(JSON.parse(text));
+  const sameOwners = JSON.stringify(written?.owners ?? {}) === JSON.stringify(plan.owners);
+  const sameAlliances =
+    JSON.stringify(written?.alliances ?? []) === JSON.stringify(plan.alliances);
+  if (!written || written.updatedAt !== plan.updatedAt || !sameOwners || !sameAlliances) {
+    throw new Error("The save did not finish. The online plan does not match.");
+  }
+  return { updatedAt: written.updatedAt, outposts: Object.keys(written.owners).length };
 }

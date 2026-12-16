@@ -33,6 +33,16 @@ function Home() {
     setToken(tokenStored());
   }, []);
 
+  useEffect(() => {
+    if (!saving) return;
+    const blockLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", blockLeave);
+    return () => window.removeEventListener("beforeunload", blockLeave);
+  }, [saving]);
+
   const visible = (o: Outpost) =>
     (typeFilter === "all" || o.type === typeFilter) && (levelFilter === "all" || o.lv === levelFilter);
 
@@ -144,9 +154,10 @@ function Home() {
     setSaving(true);
     try {
       const snap = plan.snapshot();
-      await saveRemotePlan(snap, auth, plan.loadedAt);
-      plan.confirmSaved(snap.updatedAt);
-      setNotice("Saved online. It survives if this page goes offline.");
+      const confirmed = await saveRemotePlan(snap, auth, plan.loadedAt);
+      plan.confirmSaved(confirmed.updatedAt);
+      const when = new Date(confirmed.updatedAt).toLocaleTimeString();
+      setNotice(`Saved online at ${when}. GitHub confirmed ${confirmed.outposts} outposts.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Save failed.");
     } finally {
@@ -171,7 +182,7 @@ function Home() {
           disabled={saving || !canEdit || !plan.ready || !!plan.loadError}
           className="h-7 shrink-0 rounded-md border border-line px-2 text-xs text-ink disabled:opacity-50"
         >
-          {saving ? "Saving" : "Save online"}
+          {saving ? "Saving…" : "Save online"}
         </button>
         <input
           type="password"
