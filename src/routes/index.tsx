@@ -79,13 +79,25 @@ function Home() {
     setNotice(exact ? where : `No exact match. Nearest is ${where}.`);
   }
 
+  const canEdit = token.trim().length > 0;
+
+  useEffect(() => {
+    if (!canEdit) plan.setBrush(null);
+  }, [canEdit, plan.ready]);
+
   function onPick(id: string) {
     setSelected(id);
-    if (!plan.brush || plan.owners[id] === plan.brush) {
-      setNotice("");
+    if (!canEdit || !plan.brush || plan.owners[id] === plan.brush) {
+      if (canEdit) setNotice("");
       return;
     }
     setNotice(plan.assign(id, plan.brush) ?? "");
+  }
+
+  function requireEdit() {
+    if (canEdit) return true;
+    setNotice("Enter the GitHub token to edit.");
+    return false;
   }
 
   function onInspect(id: string) {
@@ -246,8 +258,9 @@ function Home() {
                   <button
                     type="button"
                     aria-label={`Color ${alliance.tag}`}
-                    onClick={() => plan.cycleColor(alliance.id)}
-                    className="size-6 shrink-0 rounded-sm"
+                    disabled={!canEdit}
+                    onClick={() => requireEdit() && plan.cycleColor(alliance.id)}
+                    className="size-6 shrink-0 rounded-sm disabled:opacity-60"
                     style={{ background: ALLY_FILLS[alliance.color] }}
                   />
                   <input
@@ -255,22 +268,25 @@ function Home() {
                     suppressHydrationWarning
                     value={alliance.tag}
                     maxLength={16}
-                    onChange={(e) => plan.setTag(alliance.id, e.target.value)}
-                    className="h-7 min-w-0 flex-1 bg-transparent font-sans text-sm font-semibold text-ink"
+                    readOnly={!canEdit}
+                    onChange={(e) => requireEdit() && plan.setTag(alliance.id, e.target.value)}
+                    className="h-7 min-w-0 flex-1 bg-transparent font-sans text-sm font-semibold text-ink read-only:cursor-default"
                   />
                   <button
                     type="button"
                     aria-pressed={on}
-                    onClick={() => plan.setBrush(on ? null : alliance.id)}
-                    className={`h-7 rounded-md px-1.5 text-xs tabular-nums ${on ? "bg-accent text-accent-ink" : "text-muted"}`}
+                    disabled={!canEdit}
+                    onClick={() => requireEdit() && plan.setBrush(on ? null : alliance.id)}
+                    className={`h-7 rounded-md px-1.5 text-xs tabular-nums disabled:opacity-60 ${on ? "bg-accent text-accent-ink" : "text-muted"}`}
                   >
                     {posts.length}/{MAX_PER_ALLIANCE}
                   </button>
                   <button
                     type="button"
                     aria-label={`Remove ${alliance.tag}`}
-                    onClick={() => plan.removeAlliance(alliance.id)}
-                    className="ml-auto grid size-7 place-items-center text-muted"
+                    disabled={!canEdit}
+                    onClick={() => requireEdit() && plan.removeAlliance(alliance.id)}
+                    className="ml-auto grid size-7 place-items-center text-muted disabled:opacity-30"
                   >
                     <X className="size-3.5" />
                   </button>
@@ -295,8 +311,9 @@ function Home() {
                       <button
                         type="button"
                         aria-label={`Remove ${TYPES[o.type].name} from ${alliance.tag}`}
-                        onClick={() => plan.clear(o.id)}
-                        className="grid w-7 shrink-0 place-items-center text-muted"
+                        disabled={!canEdit}
+                        onClick={() => requireEdit() && plan.clear(o.id)}
+                        className="grid w-7 shrink-0 place-items-center text-muted disabled:opacity-30"
                       >
                         <X className="size-3" />
                       </button>
@@ -308,8 +325,8 @@ function Home() {
           })}
           <button
             type="button"
-            onClick={plan.addAlliance}
-            disabled={plan.alliances.length >= MAX_ALLIANCES}
+            onClick={() => requireEdit() && plan.addAlliance()}
+            disabled={!canEdit || plan.alliances.length >= MAX_ALLIANCES}
             className="grid w-24 shrink-0 place-items-center gap-1 text-xs text-muted disabled:opacity-40"
           >
             <Plus className="size-4" aria-hidden />
