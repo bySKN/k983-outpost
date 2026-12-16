@@ -43,6 +43,7 @@ export function KingdomMap({
   const surfaceRef = useRef<HTMLDivElement>(null);
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ vb: Vb; pts: { x: number; y: number }[]; moved: boolean } | null>(null);
+  const pickWait = useRef<number | null>(null);
   const hoverRef = useRef<string | null>(null);
   const [vb, setVb] = useState<Vb>(FULL);
   const [fit, setFit] = useState(640);
@@ -105,6 +106,12 @@ export function KingdomMap({
       near = Math.min(near, Math.hypot(a.sx - spots[j].sx, a.sy - spots[j].sy));
     }
     return near / u;
+  }
+
+  function cancelPick() {
+    if (pickWait.current == null) return;
+    window.clearTimeout(pickWait.current);
+    pickWait.current = null;
   }
 
   function arm(first: boolean) {
@@ -194,7 +201,11 @@ export function KingdomMap({
       className="map-surface relative h-full min-h-0 cursor-grab touch-none overflow-hidden bg-map active:cursor-grabbing"
       ref={surfaceRef}
       onPointerDown={(e) => {
-        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const secondary = e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || (e.buttons & 2) === 2;
+        if (secondary) {
+          cancelPick();
+          return;
+        }
         if ((e.target as HTMLElement).closest("button")) return;
         e.preventDefault();
         surfaceRef.current?.setPointerCapture(e.pointerId);
@@ -223,9 +234,15 @@ export function KingdomMap({
         ptrs.current.delete(e.pointerId);
         if (ptrs.current.size === 0) {
           gesture.current = null;
-          if (!moved && e.button === 0) {
+          if (!moved && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.altKey) {
             const id = hit(e.clientX, e.clientY);
-            if (id) onPick(id);
+            cancelPick();
+            if (id) {
+              pickWait.current = window.setTimeout(() => {
+                pickWait.current = null;
+                onPick(id);
+              }, 0);
+            }
           }
           return;
         }
@@ -245,6 +262,7 @@ export function KingdomMap({
         className="block h-full w-full select-none"
         onContextMenu={(e) => {
           e.preventDefault();
+          cancelPick();
           const id = hit(e.clientX, e.clientY);
           if (!id) {
             setMenu(null);

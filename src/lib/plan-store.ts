@@ -179,6 +179,16 @@ export function usePlan() {
     });
   }
 
+  function restore(id: string, allianceId: string | null) {
+    setOwners((prev) => {
+      if ((prev[id] ?? null) === allianceId) return prev;
+      const next = { ...prev };
+      if (allianceId) next[id] = allianceId;
+      else delete next[id];
+      return next;
+    });
+  }
+
   function snapshot(): PlanFile {
     const stamp = new Date().toISOString();
     setUpdatedAt(stamp);
@@ -200,6 +210,7 @@ export function usePlan() {
     removeAlliance,
     assign,
     clear,
+    restore,
     heldBy,
     ready,
     loadedAt,

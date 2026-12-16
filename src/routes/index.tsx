@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { KingdomMap } from "@/components/kingdom-map";
@@ -94,6 +94,7 @@ function Home() {
   }
 
   const canEdit = token.trim().length > 0;
+  const lastAssign = useRef<{ id: string; prev: string | null; at: number } | null>(null);
 
   useEffect(() => {
     if (!canEdit) plan.setBrush(null);
@@ -105,6 +106,7 @@ function Home() {
       if (canEdit) setNotice("");
       return;
     }
+    lastAssign.current = { id, prev: plan.owners[id] ?? null, at: Date.now() };
     setNotice(plan.assign(id, plan.brush) ?? "");
   }
 
@@ -115,6 +117,11 @@ function Home() {
   }
 
   function onInspect(id: string) {
+    const recent = lastAssign.current;
+    if (recent && Date.now() - recent.at < 400) {
+      plan.restore(recent.id, recent.prev);
+      lastAssign.current = null;
+    }
     setSelected(id);
     setHover(id);
     setNotice("");
