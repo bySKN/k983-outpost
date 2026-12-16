@@ -218,11 +218,12 @@ export function KingdomMap({
         track();
       }}
       onPointerUp={(e) => {
+        if (!ptrs.current.has(e.pointerId)) return;
         const moved = gesture.current?.moved ?? false;
         ptrs.current.delete(e.pointerId);
         if (ptrs.current.size === 0) {
           gesture.current = null;
-          if (!moved) {
+          if (!moved && e.button === 0) {
             const id = hit(e.clientX, e.clientY);
             if (id) onPick(id);
           }
