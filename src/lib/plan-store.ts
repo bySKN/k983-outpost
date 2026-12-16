@@ -72,6 +72,7 @@ export function usePlan() {
   const [loadedAt, setLoadedAt] = useState("");
   const [loadError, setLoadError] = useState("");
   const seen = useRef("");
+  const loadedAtRef = useRef("");
 
   useEffect(() => {
     let cancel = false;
@@ -97,6 +98,7 @@ export function usePlan() {
       setBrush(null);
       setUpdatedAt(next.updatedAt);
       setLoadedAt(remote?.updatedAt ?? "");
+      loadedAtRef.current = remote?.updatedAt ?? "";
       const max = colored.reduce((n, a) => {
         const m = /^al(\d+)$/.exec(a.id);
         return m ? Math.max(n, Number(m[1])) : n;
@@ -196,7 +198,12 @@ export function usePlan() {
   }
 
   function confirmSaved(stamp: string) {
+    loadedAtRef.current = stamp;
     setLoadedAt(stamp);
+  }
+
+  function savedBase() {
+    return loadedAtRef.current;
   }
 
   function replacePlan(next: PlanFile) {
@@ -232,6 +239,7 @@ export function usePlan() {
     loadError,
     snapshot,
     confirmSaved,
+    savedBase,
   };
 }
 

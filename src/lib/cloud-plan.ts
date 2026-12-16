@@ -77,6 +77,38 @@ export function planToShow(local: PlanFile | null, remote: PlanFile | null): Pla
   return local;
 }
 
+async function readMain(headers: Record<string, string>) {
+  const response = await fetch(
+    `https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main&t=${Date.now()}`,
+    { cache: "no-store", headers },
+  );
+  if (response.status === 404) return { missing: true as const, sha: undefined, updatedAt: "" };
+  if (!response.ok) throw new Error("GitHub could not read the saved plan.");
+  const body = (await response.json()) as { sha?: string; content?: string; encoding?: string };
+  if (body.encoding !== "base64" || typeof body.content !== "string") {
+    throw new Error("GitHub could not read the saved plan.");
+  }
+  const text = decodeURIComponent(escape(atob(body.content.replace(/\n/g, ""))));
+  const existing = parsePlan(JSON.parse(text));
+  return { missing: false as const, sha: body.sha, updatedAt: existing?.updatedAt ?? "" };
+}
+
+async function readExpected(headers: Record<string, string>, expected: string) {
+  let current = await readMain(headers);
+  for (let attempt = 0; attempt < 8 && !current.missing && current.updatedAt !== expected; attempt++) {
+    await new Promise((resolve) => window.setTimeout(resolve, 400));
+    current = await readMain(headers);
+  }
+  if (current.missing) {
+    if (expected) throw new Error("The online plan changed. Reload the page before saving.");
+    return current;
+  }
+  if (current.updatedAt !== expected) {
+    throw new Error("The online plan changed. Reload the page before saving.");
+  }
+  return current;
+}
+
 export async function saveRemotePlan(plan: PlanFile, token: string, loadedAt: string) {
   const auth = token.trim();
   if (!auth) throw new Error("Add a GitHub token first.");
@@ -85,26 +117,7 @@ export async function saveRemotePlan(plan: PlanFile, token: string, loadedAt: st
     Authorization: `Bearer ${auth}`,
     "X-GitHub-Api-Version": "2022-11-28",
   };
-  const current = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main`, {
-    cache: "no-store",
-    headers,
-  });
-  let sha: string | undefined;
-  if (current.ok) {
-    const body = (await current.json()) as { sha?: string; content?: string; encoding?: string };
-    sha = body.sha;
-    if (body.encoding === "base64" && typeof body.content === "string") {
-      const text = decodeURIComponent(escape(atob(body.content.replace(/\n/g, ""))));
-      const existing = parsePlan(JSON.parse(text));
-      if ((existing?.updatedAt ?? "") !== loadedAt) {
-        throw new Error("The online plan changed. Reload the page before saving.");
-      }
-    }
-  } else if (current.status !== 404) {
-    throw new Error("GitHub could not read the saved plan.");
-  } else if (loadedAt) {
-    throw new Error("The online plan changed. Reload the page before saving.");
-  }
+  const current = await readExpected(headers, loadedAt);
   const content = btoa(unescape(encodeURIComponent(JSON.stringify(plan, null, 2))));
   const saved = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}`, {
     method: "PUT",
@@ -113,7 +126,7 @@ export async function saveRemotePlan(plan: PlanFile, token: string, loadedAt: st
       message: "Save outpost plan",
       content,
       branch: "main",
-      ...(sha ? { sha } : {}),
+      ...(current.sha ? { sha: current.sha } : {}),
     }),
   });
   if (!saved.ok) {

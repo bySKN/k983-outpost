@@ -202,7 +202,7 @@ function Home() {
     setSaving(true);
     try {
       const snap = plan.snapshot();
-      const confirmed = await saveRemotePlan(snap, auth, plan.loadedAt);
+      const confirmed = await saveRemotePlan(snap, auth, plan.savedBase());
       plan.confirmSaved(confirmed.updatedAt);
       const when = new Date(confirmed.updatedAt).toLocaleTimeString();
       setNotice(`Saved online at ${when}. GitHub confirmed ${confirmed.outposts} outposts.`);
