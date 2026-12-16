@@ -143,7 +143,9 @@ function Home() {
     }
     setSaving(true);
     try {
-      await saveRemotePlan(plan.snapshot(), auth, plan.loadedAt);
+      const snap = plan.snapshot();
+      await saveRemotePlan(snap, auth, plan.loadedAt);
+      plan.confirmSaved(snap.updatedAt);
       setNotice("Saved online. It survives if this page goes offline.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Save failed.");
@@ -166,7 +168,7 @@ function Home() {
         <button
           type="button"
           onClick={saveOnline}
-          disabled={saving}
+          disabled={saving || !canEdit || !plan.ready || !!plan.loadError}
           className="h-7 shrink-0 rounded-md border border-line px-2 text-xs text-ink disabled:opacity-50"
         >
           {saving ? "Saving" : "Save online"}
@@ -237,9 +239,9 @@ function Home() {
           onInspect={onInspect}
           onHover={setHover}
         />
-        {notice && (
+        {(notice || plan.loadError) && (
           <p className="pointer-events-none absolute bottom-2 left-3 right-16 text-sm text-risk" role="status">
-            {notice}
+            {notice || plan.loadError}
           </p>
         )}
       </div>
@@ -247,7 +249,8 @@ function Home() {
       <section className="shrink-0 border-t border-line bg-panel">
         <div className="ally-rail">
           <div className="ally-rail-inner">
-          {byAlliance.map(({ alliance, posts }) => {
+          {!plan.ready && <p className="px-3 py-6 text-sm text-muted">Loading the saved plan…</p>}
+          {plan.ready && byAlliance.map(({ alliance, posts }) => {
             const on = plan.brush === alliance.id;
             return (
               <article
@@ -323,6 +326,7 @@ function Home() {
               </article>
             );
           })}
+          {plan.ready && (
           <button
             type="button"
             onClick={() => requireEdit() && plan.addAlliance()}
@@ -332,6 +336,7 @@ function Home() {
             <Plus className="size-4" aria-hidden />
             Alliance
           </button>
+          )}
           </div>
         </div>
       </section>

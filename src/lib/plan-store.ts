@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchRemotePlan, parsePlan, planToShow, type PlanFile } from "@/lib/cloud-plan";
+import { fetchRemotePlan, parsePlan, type PlanFile } from "@/lib/cloud-plan";
 import {
   ALLY_FILLS,
   MAX_PER_ALLIANCE,
@@ -64,35 +64,45 @@ function readLocal(): PlanFile | null {
 }
 
 export function usePlan() {
-  const [alliances, setAlliances] = useState<Alliance[]>(starter);
+  const [alliances, setAlliances] = useState<Alliance[]>([]);
   const [owners, setOwners] = useState<Record<string, string>>({});
-  const [brush, setBrush] = useState<string | null>("al1");
+  const [brush, setBrush] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [updatedAt, setUpdatedAt] = useState("");
   const [loadedAt, setLoadedAt] = useState("");
+  const [loadError, setLoadError] = useState("");
   const seen = useRef("");
 
   useEffect(() => {
     let cancel = false;
     (async () => {
       const local = readLocal();
-      const remote = await fetchRemotePlan().catch(() => null);
-      const chosen = planToShow(local, remote);
-      if (cancel) return;
-      if (chosen && chosen.alliances.length) {
-        const colored = distinctColors(chosen.alliances);
-        setAlliances(colored);
-        setOwners(chosen.owners);
-        setBrush(colored[0]?.id ?? null);
-        setUpdatedAt(chosen.updatedAt);
-        setLoadedAt(remote?.updatedAt ? remote.updatedAt : "");
-        const max = colored.reduce((n, a) => {
-          const m = /^al(\d+)$/.exec(a.id);
-          return m ? Math.max(n, Number(m[1])) : n;
-        }, 3);
-        seq = max;
-        seen.current = JSON.stringify({ alliances: colored, owners: chosen.owners });
+      let remote: PlanFile | null = null;
+      let failed = "";
+      try {
+        remote = await fetchRemotePlan();
+      } catch {
+        failed = "Could not load the online plan. It was not changed.";
       }
+      const chosen = remote?.updatedAt ? remote : local;
+      if (cancel) return;
+      if (failed) setLoadError(failed);
+      const next =
+        chosen && chosen.alliances.length
+          ? chosen
+          : { updatedAt: "", alliances: starter(), owners: {} as Record<string, string> };
+      const colored = distinctColors(next.alliances);
+      setAlliances(colored);
+      setOwners(next.owners);
+      setBrush(null);
+      setUpdatedAt(next.updatedAt);
+      setLoadedAt(remote?.updatedAt ?? "");
+      const max = colored.reduce((n, a) => {
+        const m = /^al(\d+)$/.exec(a.id);
+        return m ? Math.max(n, Number(m[1])) : n;
+      }, 3);
+      seq = max;
+      seen.current = JSON.stringify({ alliances: colored, owners: next.owners });
       setReady(true);
     })();
     return () => {
@@ -175,6 +185,10 @@ export function usePlan() {
     return { updatedAt: stamp, alliances, owners };
   }
 
+  function confirmSaved(stamp: string) {
+    setLoadedAt(stamp);
+  }
+
   return {
     alliances,
     owners,
@@ -189,7 +203,9 @@ export function usePlan() {
     heldBy,
     ready,
     loadedAt,
+    loadError,
     snapshot,
+    confirmSaved,
   };
 }
 
