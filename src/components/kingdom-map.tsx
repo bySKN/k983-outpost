@@ -281,6 +281,14 @@ export function KingdomMap({
         <g transform={`matrix(${S} ${-S} ${-S} ${-S} 0 ${1199 * S})`}>
           <image href={`${import.meta.env.BASE_URL}map/base.png`} x={0} y={0} width={1200} height={1200} preserveAspectRatio="none" className="map-pixel" />
         </g>
+        <image
+          href={`${import.meta.env.BASE_URL}map/castle.png`}
+          x={toScreen(599.5, 599.5)[0] - 110}
+          y={toScreen(599.5, 599.5)[1] - 110}
+          width={220}
+          height={220}
+          pointerEvents="none"
+        />
         {spots.map((s, index) => {
           const { o, sx, sy, show } = s;
           const owner = alliances.find((a) => a.id === owners[o.id]);
