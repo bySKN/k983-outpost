@@ -223,7 +223,8 @@ export function KingdomMap({
           const { o, sx, sy, show } = s;
           const owner = alliances.find((a) => a.id === owners[o.id]);
           const on = selected === o.id || labelId === o.id;
-          const gap = show ? gapPx(index) : 28;
+          if (!show) return null;
+          const gap = gapPx(index);
           const r = Math.max(5, Math.min(15, gap * 0.26)) * u;
           const caption = show && (on || gap > 92);
           return (

@@ -23,6 +23,7 @@ function Home() {
   const [hover, setHover] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<OutpostType | "all">("all");
   const [levelFilter, setLevelFilter] = useState<1 | 2 | 3 | 4 | "all">("all");
+  const [allyFilter, setAllyFilter] = useState<string | "all">("all");
   const [focusToken, setFocusToken] = useState(0);
   const [notice, setNotice] = useState("");
   const [token, setToken] = useState("");
@@ -44,7 +45,9 @@ function Home() {
   }, [saving]);
 
   const visible = (o: Outpost) =>
-    (typeFilter === "all" || o.type === typeFilter) && (levelFilter === "all" || o.lv === levelFilter);
+    (typeFilter === "all" || o.type === typeFilter) &&
+    (levelFilter === "all" || o.lv === levelFilter) &&
+    (allyFilter === "all" || plan.owners[o.id] === allyFilter);
 
   const byAlliance = useMemo(
     () =>
@@ -84,6 +87,7 @@ function Home() {
     if (!hit) return;
     setTypeFilter("all");
     setLevelFilter("all");
+    setAllyFilter("all");
     focus(hit.id);
     const where = `${TYPES[hit.type].name} Lv.${hit.lv} · ${hit.x}, ${hit.y}`;
     setNotice(exact ? where : `No exact match. Nearest is ${where}.`);
@@ -250,6 +254,29 @@ function Home() {
           onInspect={onInspect}
           onHover={setHover}
         />
+        {plan.ready && plan.alliances.length > 0 && (
+          <aside className="absolute top-2 left-2 z-10 max-h-[75%] w-36 overflow-y-auto rounded-md border border-line bg-paper">
+            <button
+              type="button"
+              onClick={() => setAllyFilter("all")}
+              className={`flex h-7 w-full items-center px-2 text-left text-xs ${allyFilter === "all" ? "bg-accent text-accent-ink" : "text-muted"}`}
+            >
+              All alliances
+            </button>
+            {byAlliance.map(({ alliance, posts }) => (
+              <button
+                key={alliance.id}
+                type="button"
+                onClick={() => setAllyFilter((cur) => (cur === alliance.id ? "all" : alliance.id))}
+                className={`flex h-7 w-full items-center gap-1.5 px-2 text-left text-xs ${allyFilter === alliance.id ? "bg-panel text-ink" : "text-ink"}`}
+              >
+                <span className="size-2.5 shrink-0 rounded-sm" style={{ background: ALLY_FILLS[alliance.color] }} />
+                <span className="min-w-0 flex-1 truncate">{alliance.tag}</span>
+                <span className="tabular-nums text-muted">{posts.length}</span>
+              </button>
+            ))}
+          </aside>
+        )}
         {(notice || plan.loadError) && (
           <p className="pointer-events-none absolute bottom-2 left-3 right-16 text-sm text-risk" role="status">
             {notice || plan.loadError}
