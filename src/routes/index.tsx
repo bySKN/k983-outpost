@@ -293,6 +293,9 @@ function Home() {
             {notice || plan.loadError}
           </p>
         )}
+        <p className="pointer-events-none absolute right-2 bottom-1 z-10 text-[10px] tabular-nums text-muted">
+          {String(import.meta.env.VITE_BUILD || "dev").slice(0, 7)}
+        </p>
       </div>
 
       <section className="hidden shrink-0 border-t border-line bg-panel md:block">
