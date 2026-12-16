@@ -71,9 +71,8 @@ export async function fetchRemotePlan(): Promise<PlanFile | null> {
   return parsePlan(JSON.parse(text));
 }
 
-/** The newer stamp wins, so a reorder is not thrown away by an older online plan. */
+/** The saved online plan is the shared order. A phone must not keep an older local list. */
 export function planToShow(local: PlanFile | null, remote: PlanFile | null): PlanFile | null {
-  if (local?.updatedAt && remote?.updatedAt) return local.updatedAt > remote.updatedAt ? local : remote;
   if (remote?.updatedAt) return remote;
   return local;
 }

@@ -88,13 +88,7 @@
 }
 
 .legend-scroll {
-  touch-action: pan-x;
-}
-
-@media (min-width: 768px) {
-  .legend-scroll {
-    touch-action: pan-y;
-  }
+  touch-action: pan-y;
 }
 
 .ally-rail-inner {
