@@ -144,6 +144,17 @@ export function usePlan() {
     });
   }
 
+  function moveAlliance(id: string, dir: -1 | 1) {
+    setAlliances((prev) => {
+      const index = prev.findIndex((a) => a.id === id);
+      const nextIndex = index + dir;
+      if (index < 0 || nextIndex < 0 || nextIndex >= prev.length) return prev;
+      const next = prev.slice();
+      const [item] = next.splice(index, 1);
+      next.splice(nextIndex, 0, item);
+      return next;
+    });
+  }
   function removeAlliance(id: string) {
     setAlliances((prev) => prev.filter((a) => a.id !== id));
     setOwners((prev) => {
@@ -229,6 +240,7 @@ export function usePlan() {
     cycleColor,
     addAlliance,
     removeAlliance,
+    moveAlliance,
     assign,
     clear,
     restore,

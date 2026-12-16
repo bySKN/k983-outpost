@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Menu, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Menu, Plus, X } from "lucide-react";
 import { KingdomMap } from "@/components/kingdom-map";
 import {
   ALLY_FILLS,
@@ -321,7 +321,7 @@ function Home() {
         )}
         {plan.ready && plan.alliances.length > 0 && (
           <aside
-            className="legend-scroll absolute top-2 left-2 z-10 flex max-w-[calc(100%-4.75rem)] overflow-x-auto rounded-md border border-line bg-paper md:max-h-[75%] md:w-36 md:max-w-none md:flex-col md:overflow-x-hidden md:overflow-y-auto"
+            className="legend-scroll absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] overflow-x-auto rounded-md border border-line bg-paper md:max-h-[75%] md:w-36 md:max-w-none md:flex-col md:overflow-x-hidden md:overflow-y-auto"
             onPointerDown={(e) => e.stopPropagation()}
           >
             <button
@@ -361,7 +361,7 @@ function Home() {
         <div className="ally-rail">
           <div className="ally-rail-inner">
           {!plan.ready && <p className="px-3 py-6 text-sm text-muted">Loading the saved plan…</p>}
-          {plan.ready && byAlliance.map(({ alliance, posts }) => {
+          {plan.ready && byAlliance.map(({ alliance, posts }, index) => {
             const on = plan.brush === alliance.id;
             return (
               <article
@@ -397,10 +397,28 @@ function Home() {
                   </button>
                   <button
                     type="button"
+                    aria-label={`Move ${alliance.tag} left`}
+                    disabled={!canEdit || index === 0}
+                    onClick={() => requireEdit() && plan.moveAlliance(alliance.id, -1)}
+                    className="grid size-7 place-items-center text-muted disabled:opacity-30"
+                  >
+                    <ChevronLeft className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move ${alliance.tag} right`}
+                    disabled={!canEdit || index === byAlliance.length - 1}
+                    onClick={() => requireEdit() && plan.moveAlliance(alliance.id, 1)}
+                    className="grid size-7 place-items-center text-muted disabled:opacity-30"
+                  >
+                    <ChevronRight className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     aria-label={`Remove ${alliance.tag}`}
                     disabled={!canEdit}
                     onClick={() => requireEdit() && plan.removeAlliance(alliance.id)}
-                    className="ml-auto grid size-7 place-items-center text-muted disabled:opacity-30"
+                    className="grid size-7 place-items-center text-muted disabled:opacity-30"
                   >
                     <X className="size-3.5" />
                   </button>

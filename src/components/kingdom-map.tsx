@@ -7,6 +7,16 @@ type Vb = [number, number, number, number];
 
 const S = Math.SQRT1_2;
 const FULL: Vb = [-960, -960, 1920, 1920];
+const DIAMOND = 1696;
+const PAD = 110;
+
+function frame(width: number, height: number): Vb {
+  if (width <= 0 || height <= 0 || width >= 768) return FULL;
+  const vbW = DIAMOND + PAD * 2;
+  const vbH = vbW * (height / width);
+  const drop = (44 / height) * vbH;
+  return [-vbW / 2, -vbH / 2 - drop, vbW, vbH];
+}
 
 function toScreen(gx: number, gy: number): [number, number] {
   return [S * (gx - gy), -S * (gx + gy - 1199)];
@@ -45,6 +55,7 @@ export function KingdomMap({
   const gesture = useRef<{ vb: Vb; pts: { x: number; y: number }[]; moved: boolean } | null>(null);
   const pickWait = useRef<number | null>(null);
   const hoverRef = useRef<string | null>(null);
+  const opened = useRef(false);
   const [vb, setVb] = useState<Vb>(FULL);
   const [fit, setFit] = useState(640);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -58,6 +69,12 @@ export function KingdomMap({
     const measure = () => {
       const rect = svg.getBoundingClientRect();
       setFit(Math.max(1, Math.min(rect.width || 640, rect.height || 640)));
+      if (!opened.current && rect.width > 0 && rect.height > 0) {
+        opened.current = true;
+        const next = frame(rect.width, rect.height);
+        vbRef.current = next;
+        setVb(next);
+      }
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -129,7 +146,7 @@ export function KingdomMap({
     if (!g || !surface || g.pts.length === 0) return;
     const rect = surface.getBoundingClientRect();
     const live = [...ptrs.current.values()].slice(0, 2);
-    const k = g.vb[2] / Math.min(rect.width, rect.height);
+    const k = Math.max(g.vb[2] / rect.width, g.vb[3] / rect.height);
     if (live.length < 2 || g.pts.length < 2) {
       const dx = live[0].x - g.pts[0].x;
       const dy = live[0].y - g.pts[0].y;
@@ -149,13 +166,14 @@ export function KingdomMap({
     const mid1y = (live[0].y + live[1].y) / 2;
     const ax = g.vb[0] + g.vb[2] / 2 + (mid0x - rect.left - rect.width / 2) * k;
     const ay = g.vb[1] + g.vb[3] / 2 + (mid0y - rect.top - rect.height / 2) * k;
-    const w = Math.min(Math.max(g.vb[2] * (startGap / gap), 90), 2100);
-    const k1 = w / Math.min(rect.width, rect.height);
+    const w = Math.min(Math.max(g.vb[2] * (startGap / gap), 90), 4200);
+    const h = g.vb[3] * (w / g.vb[2]);
+    const k1 = Math.max(w / rect.width, h / rect.height);
     const next: Vb = [
       ax - w / 2 - (mid1x - rect.left - rect.width / 2) * k1,
-      ay - w / 2 - (mid1y - rect.top - rect.height / 2) * k1,
+      ay - h / 2 - (mid1y - rect.top - rect.height / 2) * k1,
       w,
-      w,
+      h,
     ];
     vbRef.current = next;
     setVb(next);
@@ -259,6 +277,7 @@ export function KingdomMap({
         role="img"
         aria-label="Kingdom map with outposts"
         viewBox={vb.join(" ")}
+        preserveAspectRatio="xMidYMid meet"
         className="block h-full w-full select-none"
         onContextMenu={(e) => {
           e.preventDefault();
@@ -367,7 +386,10 @@ export function KingdomMap({
         </div>
       )}
       {flash && <p className="pointer-events-none absolute bottom-2 left-3 text-sm text-accent">{flash}</p>}
-      <div className="pointer-events-none absolute top-2 right-2 grid gap-1" onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className="pointer-events-none absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1 md:top-2 md:right-2 md:bottom-auto md:left-auto md:grid md:translate-x-0"
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"
@@ -388,7 +410,12 @@ export function KingdomMap({
           type="button"
           className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"
           aria-label="Whole map"
-          onClick={() => setVb(FULL)}
+          onClick={() => {
+            const rect = surfaceRef.current?.getBoundingClientRect();
+            const next = rect ? frame(rect.width, rect.height) : FULL;
+            vbRef.current = next;
+            setVb(next);
+          }}
         >
           <Maximize2 className="size-4" />
         </button>
@@ -441,7 +468,8 @@ function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
 }
 
 function zoomAt(vb: Vb, factor: number, u: number, v: number): Vb {
-  const nw = Math.min(Math.max(vb[2] * factor, 90), 2100);
+  const nw = Math.min(Math.max(vb[2] * factor, 90), 4200);
+  const nh = vb[3] * (nw / vb[2]);
   const k = nw / vb[2];
-  return [u - (u - vb[0]) * k, v - (v - vb[1]) * k, nw, nw];
+  return [u - (u - vb[0]) * k, v - (v - vb[1]) * k, nw, nh];
 }
