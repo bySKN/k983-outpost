@@ -54,7 +54,7 @@ function Home() {
       plan.alliances.map((a) => ({
         alliance: a,
         posts: OUTPOSTS.filter((o) => plan.owners[o.id] === a.id).sort(
-          (p, q) => TYPE_ORDER.indexOf(p.type) - TYPE_ORDER.indexOf(q.type) || q.lv - p.lv,
+          (p, q) => q.lv - p.lv || TYPE_ORDER.indexOf(p.type) - TYPE_ORDER.indexOf(q.type),
         ),
       })),
     [plan.alliances, plan.owners],
@@ -270,9 +270,10 @@ function Home() {
             <button
               type="button"
               onClick={() => setAllyFilter("all")}
-              className={`flex h-7 w-full items-center px-2 text-left text-xs ${allyFilter === "all" ? "bg-accent text-accent-ink" : "text-muted"}`}
+              className={`flex h-7 w-full items-center gap-1.5 px-2 text-left text-xs ${allyFilter === "all" ? "bg-accent text-accent-ink" : "text-muted"}`}
             >
-              All alliances
+              <span className="min-w-0 flex-1 truncate">All alliances</span>
+              <span className="tabular-nums">{byAlliance.reduce((n, row) => n + row.posts.length, 0)}</span>
             </button>
             {byAlliance.map(({ alliance, posts }) => (
               <button
