@@ -398,7 +398,7 @@ function Home() {
                   <button
                     type="button"
                     aria-label={`Move ${alliance.tag} left`}
-                    disabled={!canEdit || index === 0}
+                    disabled={!canEdit || saving || index === 0}
                     onClick={() => requireEdit() && plan.moveAlliance(alliance.id, -1)}
                     className="grid size-7 place-items-center text-muted disabled:opacity-30"
                   >
@@ -407,7 +407,7 @@ function Home() {
                   <button
                     type="button"
                     aria-label={`Move ${alliance.tag} right`}
-                    disabled={!canEdit || index === byAlliance.length - 1}
+                    disabled={!canEdit || saving || index === byAlliance.length - 1}
                     onClick={() => requireEdit() && plan.moveAlliance(alliance.id, 1)}
                     className="grid size-7 place-items-center text-muted disabled:opacity-30"
                   >

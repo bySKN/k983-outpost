@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchRemotePlan, parsePlan, type PlanFile } from "@/lib/cloud-plan";
+import { fetchRemotePlan, parsePlan, planToShow, type PlanFile } from "@/lib/cloud-plan";
 import {
   ALLY_FILLS,
   MAX_PER_ALLIANCE,
@@ -73,6 +73,10 @@ export function usePlan() {
   const [loadError, setLoadError] = useState("");
   const seen = useRef("");
   const loadedAtRef = useRef("");
+  const alliancesRef = useRef<Alliance[]>([]);
+  const ownersRef = useRef<Record<string, string>>({});
+  alliancesRef.current = alliances;
+  ownersRef.current = owners;
 
   useEffect(() => {
     let cancel = false;
@@ -85,13 +89,16 @@ export function usePlan() {
       } catch {
         failed = "Could not load the online plan. It was not changed.";
       }
-      const chosen = remote?.updatedAt ? remote : local;
+      const chosen = planToShow(local, remote) ?? {
+        updatedAt: "",
+        alliances: starter(),
+        owners: {} as Record<string, string>,
+      };
+      const next = chosen.alliances.length
+        ? chosen
+        : { updatedAt: "", alliances: starter(), owners: {} as Record<string, string> };
       if (cancel) return;
       if (failed) setLoadError(failed);
-      const next =
-        chosen && chosen.alliances.length
-          ? chosen
-          : { updatedAt: "", alliances: starter(), owners: {} as Record<string, string> };
       const colored = distinctColors(next.alliances);
       setAlliances(colored);
       setOwners(next.owners);
@@ -205,7 +212,7 @@ export function usePlan() {
   function snapshot(): PlanFile {
     const stamp = new Date().toISOString();
     setUpdatedAt(stamp);
-    return { updatedAt: stamp, alliances, owners };
+    return { updatedAt: stamp, alliances: alliancesRef.current, owners: ownersRef.current };
   }
 
   function confirmSaved(stamp: string) {
