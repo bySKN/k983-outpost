@@ -72,6 +72,7 @@ export function usePlan() {
   const [loadedAt, setLoadedAt] = useState("");
   const [loadError, setLoadError] = useState("");
   const seen = useRef("");
+  const synced = useRef("");
   const loadedAtRef = useRef("");
   const alliancesRef = useRef<Alliance[]>([]);
   const ownersRef = useRef<Record<string, string>>({});
@@ -112,6 +113,7 @@ export function usePlan() {
       }, 3);
       seq = max;
       seen.current = JSON.stringify({ alliances: colored, owners: next.owners });
+      synced.current = seen.current;
       localStorage.setItem(
         STORAGE,
         JSON.stringify({ alliances: colored, owners: next.owners, updatedAt: next.updatedAt }),
@@ -122,6 +124,49 @@ export function usePlan() {
       cancel = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    let stop = false;
+    async function pull(source: "all" | "raw") {
+      if (document.visibilityState === "hidden") return;
+      const localBody = JSON.stringify({ alliances: alliancesRef.current, owners: ownersRef.current });
+      if (synced.current && localBody !== synced.current) return;
+      try {
+        const remote = await fetchRemotePlan(source);
+        if (stop || !remote?.updatedAt || remote.updatedAt <= loadedAtRef.current) return;
+        if (JSON.stringify({ alliances: alliancesRef.current, owners: ownersRef.current }) !== synced.current) return;
+        const colored = distinctColors(remote.alliances);
+        const body = JSON.stringify({ alliances: colored, owners: remote.owners });
+        seen.current = body;
+        synced.current = body;
+        setAlliances(colored);
+        setOwners(remote.owners);
+        setUpdatedAt(remote.updatedAt);
+        setLoadedAt(remote.updatedAt);
+        loadedAtRef.current = remote.updatedAt;
+        setLoadError("");
+        localStorage.setItem(
+          STORAGE,
+          JSON.stringify({ alliances: colored, owners: remote.owners, updatedAt: remote.updatedAt }),
+        );
+      } catch {
+        // Keep the plan on screen. The next look tries again.
+      }
+    }
+    const timer = window.setInterval(() => void pull("raw"), 15000);
+    const onLook = () => {
+      if (document.visibilityState === "visible") void pull("all");
+    };
+    document.addEventListener("visibilitychange", onLook);
+    window.addEventListener("focus", onLook);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onLook);
+      window.removeEventListener("focus", onLook);
+    };
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -258,6 +303,7 @@ export function usePlan() {
     replacePlan,
     heldBy,
     ready,
+    updatedAt,
     loadedAt,
     loadError,
     snapshot,

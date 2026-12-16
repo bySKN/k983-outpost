@@ -74,17 +74,13 @@ function newerPlan(a: PlanFile, b: PlanFile) {
   return a.updatedAt >= b.updatedAt ? a : b;
 }
 
-export async function fetchRemotePlan(): Promise<PlanFile | null> {
+export async function fetchRemotePlan(source: "all" | "raw" = "all"): Promise<PlanFile | null> {
   const stamp = Date.now();
-  const base = import.meta.env.BASE_URL || "/";
-  const token = tokenStored();
   const jobs = [
-    loadPlanFrom(`${base}plan.json?t=${stamp}`),
+    ...(source === "all"
+      ? [loadPlanFrom(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main&t=${stamp}`)]
+      : []),
     loadPlanFrom(`https://raw.githubusercontent.com/${REPO}/main/${FILE}?t=${stamp}`),
-    loadPlanFrom(
-      `https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main&t=${stamp}`,
-      token ? { Authorization: `Bearer ${token}` } : undefined,
-    ),
   ];
   const results = await Promise.all(jobs.map((job) => job.catch(() => null)));
   const plans = results.filter((plan): plan is PlanFile => Boolean(plan?.updatedAt));

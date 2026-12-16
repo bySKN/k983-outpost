@@ -353,7 +353,7 @@ function Home() {
           </p>
         )}
         <p className="pointer-events-none absolute right-2 bottom-1 z-10 text-[10px] tabular-nums text-muted">
-          {String(import.meta.env.VITE_BUILD || "dev").slice(0, 7)}
+          {plan.updatedAt ? new Date(plan.updatedAt).toLocaleTimeString() : ""} {String(import.meta.env.VITE_BUILD || "dev").slice(0, 7)}
         </p>
       </div>
 
