@@ -112,6 +112,10 @@ export function usePlan() {
       }, 3);
       seq = max;
       seen.current = JSON.stringify({ alliances: colored, owners: next.owners });
+      localStorage.setItem(
+        STORAGE,
+        JSON.stringify({ alliances: colored, owners: next.owners, updatedAt: next.updatedAt }),
+      );
       setReady(true);
     })();
     return () => {

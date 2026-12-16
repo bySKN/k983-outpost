@@ -321,7 +321,7 @@ function Home() {
         )}
         {plan.ready && plan.alliances.length > 0 && (
           <aside
-            className="legend-scroll absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] overflow-x-auto rounded-md border border-line bg-paper md:max-h-[75%] md:w-36 md:max-w-none md:flex-col md:overflow-x-hidden md:overflow-y-auto"
+            className="legend-scroll absolute top-2 left-2 z-10 flex max-w-[calc(100%-3.25rem)] flex-row flex-nowrap overflow-x-auto rounded-md border border-line bg-paper md:right-auto md:max-h-[75%] md:w-36 md:max-w-none md:flex-col md:overflow-x-hidden md:overflow-y-auto"
             onPointerDown={(e) => e.stopPropagation()}
           >
             <button

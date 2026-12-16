@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Maximize2, Minus, Plus } from "lucide-react";
+import { Maximize2 } from "lucide-react";
 import { ALLY_FILLS, OUTPOSTS, TYPES, bonusOf, shortBonus, type Outpost } from "@/lib/outposts";
 import type { Alliance } from "@/lib/plan-store";
 
@@ -386,26 +386,7 @@ export function KingdomMap({
         </div>
       )}
       {flash && <p className="pointer-events-none absolute bottom-2 left-3 text-sm text-accent">{flash}</p>}
-      <div
-        className="pointer-events-none absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1 md:top-2 md:right-2 md:bottom-auto md:left-auto md:grid md:translate-x-0"
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"
-          aria-label="Zoom in"
-          onClick={() => setVb((cur) => zoomAt(cur, 1 / 1.35, cur[0] + cur[2] / 2, cur[1] + cur[3] / 2))}
-        >
-          <Plus className="size-4" />
-        </button>
-        <button
-          type="button"
-          className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"
-          aria-label="Zoom out"
-          onClick={() => setVb((cur) => zoomAt(cur, 1.35, cur[0] + cur[2] / 2, cur[1] + cur[3] / 2))}
-        >
-          <Minus className="size-4" />
-        </button>
+      <div className="pointer-events-none absolute top-2 right-2 z-10" onPointerDown={(e) => e.stopPropagation()}>
         <button
           type="button"
           className="zoom-btn pointer-events-auto grid place-items-center rounded-md border border-line bg-paper/90 text-ink"

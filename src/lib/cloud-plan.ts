@@ -56,7 +56,7 @@ export function parsePlan(raw: unknown): PlanFile | null {
 }
 
 export async function fetchRemotePlan(): Promise<PlanFile | null> {
-  const response = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main`, {
+  const response = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main&t=${Date.now()}`, {
     cache: "no-store",
     headers: {
       Accept: "application/vnd.github+json",
