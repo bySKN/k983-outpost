@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, X } from "lucide-react";
+import { Menu, Plus, X } from "lucide-react";
 import { KingdomMap } from "@/components/kingdom-map";
 import {
   ALLY_FILLS,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/outposts";
 import { usePlan, MAX_ALLIANCES } from "@/lib/plan-store";
 import { rememberToken, saveRemotePlan, tokenStored } from "@/lib/cloud-plan";
+import { readImportedPlan } from "@/lib/import-plan";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -29,6 +30,30 @@ function Home() {
   const [token, setToken] = useState("");
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
+  const [stale, setStale] = useState(false);
+  const buildId = String(import.meta.env.VITE_BUILD || "").slice(0, 7);
+
+  useEffect(() => {
+    if (!buildId) return;
+    let stop = false;
+    const check = () => {
+      fetch(`${import.meta.env.BASE_URL}build.txt`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.text() : ""))
+        .then((text) => {
+          const live = text.trim().slice(0, 7);
+          if (!stop && live && live !== buildId) setStale(true);
+        })
+        .catch(() => undefined);
+    };
+    check();
+    const timer = window.setInterval(check, 60000);
+    window.addEventListener("focus", check);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [buildId]);
 
   useEffect(() => {
     setToken(tokenStored());
@@ -102,6 +127,10 @@ function Home() {
 
   function onPick(id: string) {
     setSelected(id);
+    if (stale) {
+      setNotice("Press F5 before editing. A new version is live.");
+      return;
+    }
     if (!canEdit || !plan.brush || plan.owners[id] === plan.brush) {
       if (canEdit) setNotice("");
       return;
@@ -111,6 +140,10 @@ function Home() {
   }
 
   function requireEdit() {
+    if (stale) {
+      setNotice("Press F5 before editing. A new version is live.");
+      return false;
+    }
     if (canEdit) return true;
     setNotice("Enter the GitHub token to edit.");
     return false;
@@ -158,6 +191,10 @@ function Home() {
   async function saveOnline() {
     const auth = token.trim();
     rememberToken(auth);
+    if (stale) {
+      setNotice("Press F5 before editing. A new version is live.");
+      return;
+    }
     if (!auth) {
       setNotice("Paste a GitHub token with write access to k983-outpost.");
       return;
@@ -176,25 +213,28 @@ function Home() {
     }
   }
 
+  function importPlan(file: File) {
+    if (stale) {
+      setNotice("Press F5 before editing. A new version is live.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const next = readImportedPlan(JSON.parse(String(reader.result)));
+        plan.replacePlan(next);
+        setNotice(`Imported ${Object.keys(next.owners).length} outposts. Press Save online to keep them.`);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Import failed.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-paper">
       <header className="hidden shrink-0 items-center gap-2 border-b border-line px-3 py-2 md:flex">
         <h1 className="shrink-0 text-sm font-semibold tracking-normal text-ink">Outposts</h1>
-        <button
-          type="button"
-          onClick={exportPlan}
-          className="h-7 shrink-0 rounded-md border border-line px-2 text-xs text-ink"
-        >
-          Export
-        </button>
-        <button
-          type="button"
-          onClick={saveOnline}
-          disabled={saving || !canEdit || !plan.ready || !!plan.loadError}
-          className="h-7 shrink-0 rounded-md border border-line px-2 text-xs text-ink disabled:opacity-50"
-        >
-          {saving ? "Saving…" : "Save online"}
-        </button>
         <input
           type="password"
           value={token}
@@ -261,6 +301,23 @@ function Home() {
           onInspect={onInspect}
           onHover={setHover}
         />
+        <ToolsMenu
+          saving={saving}
+          canSave={!stale && canEdit && plan.ready && !plan.loadError}
+          token={token}
+          onToken={(value) => {
+            setToken(value);
+            rememberToken(value);
+          }}
+          onExport={exportPlan}
+          onImport={importPlan}
+          onSave={saveOnline}
+        />
+        {stale && (
+          <p className="absolute top-12 right-14 left-2 z-30 rounded-md border border-line bg-paper px-2 py-1 text-xs text-risk">
+            A new version is live. Press F5 before you edit or save.
+          </p>
+        )}
         {plan.ready && plan.alliances.length > 0 && (
           <aside
             className="absolute top-2 left-2 z-10 max-h-[42%] w-32 overflow-y-auto rounded-md border border-line bg-paper md:max-h-[75%] md:w-36"
@@ -383,7 +440,7 @@ function Home() {
           <button
             type="button"
             onClick={() => requireEdit() && plan.addAlliance()}
-            disabled={!canEdit || plan.alliances.length >= MAX_ALLIANCES}
+            disabled={!canEdit || stale || plan.alliances.length >= MAX_ALLIANCES}
             className="grid w-24 shrink-0 place-items-center gap-1 text-xs text-muted disabled:opacity-40"
           >
             <Plus className="size-4" aria-hidden />
@@ -394,6 +451,104 @@ function Home() {
         </div>
       </section>
     </main>
+  );
+}
+
+function ToolsMenu({
+  saving,
+  canSave,
+  token,
+  onToken,
+  onExport,
+  onImport,
+  onSave,
+}: {
+  saving: boolean;
+  canSave: boolean;
+  token: string;
+  onToken: (value: string) => void;
+  onExport: () => void;
+  onImport: (file: File) => void;
+  onSave: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className="absolute top-2 right-12 z-30" onPointerDown={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        aria-label="Menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="grid size-8 place-items-center rounded-md border border-line bg-paper text-ink"
+      >
+        <Menu className="size-4" />
+      </button>
+      {open && (
+        <div className="absolute top-9 right-0 w-44 rounded-md border border-line bg-paper p-1">
+          <MenuRow
+            onClick={() => {
+              setOpen(false);
+              onExport();
+            }}
+          >
+            Export
+          </MenuRow>
+          <MenuRow onClick={() => fileRef.current?.click()}>Import</MenuRow>
+          <MenuRow
+            disabled={!canSave || saving}
+            onClick={() => {
+              if (saving || !canSave) return;
+              onSave();
+            }}
+          >
+            {saving ? "Saving…" : "Save online"}
+          </MenuRow>
+          <input
+            type="password"
+            value={token}
+            onChange={(e) => onToken(e.target.value)}
+            placeholder="GitHub token"
+            aria-label="GitHub token"
+            autoComplete="off"
+            className="mt-1 h-8 w-full rounded-md border border-line bg-transparent px-2 text-xs text-ink md:hidden"
+          />
+        </div>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) onImport(file);
+          setOpen(false);
+        }}
+      />
+    </div>
+  );
+}
+
+function MenuRow({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="block h-8 w-full rounded-md px-2 text-left text-xs text-ink disabled:opacity-40"
+    >
+      {children}
+    </button>
   );
 }
 

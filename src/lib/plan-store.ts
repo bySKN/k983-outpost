@@ -199,6 +199,20 @@ export function usePlan() {
     setLoadedAt(stamp);
   }
 
+  function replacePlan(next: PlanFile) {
+    const colored = distinctColors(next.alliances.slice(0, MAX_ALLIANCES));
+    setAlliances(colored);
+    setOwners(next.owners);
+    setBrush(null);
+    const max = colored.reduce((n, a) => {
+      const m = /^al(\d+)$/.exec(a.id);
+      return m ? Math.max(n, Number(m[1])) : n;
+    }, 3);
+    seq = Math.max(seq, max);
+    seen.current = "";
+    setUpdatedAt(new Date().toISOString());
+  }
+
   return {
     alliances,
     owners,
@@ -211,6 +225,7 @@ export function usePlan() {
     assign,
     clear,
     restore,
+    replacePlan,
     heldBy,
     ready,
     loadedAt,

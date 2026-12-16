@@ -32,6 +32,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm install
+      - run: printf '%s' "$VITE_BUILD" > public/build.txt
       - run: npm run build:pages
         env:
           GITHUB_PAGES: "1"
