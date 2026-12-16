@@ -33,6 +33,8 @@ jobs:
           cache: npm
       - run: npm install
       - run: printf '%s' "$VITE_BUILD" > public/build.txt
+        env:
+          VITE_BUILD: ${{ github.sha }}
       - run: npm run build:pages
         env:
           GITHUB_PAGES: "1"

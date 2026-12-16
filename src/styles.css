@@ -50,6 +50,8 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     line-height: 1.45;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   h1,

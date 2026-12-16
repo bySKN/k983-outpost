@@ -321,16 +321,16 @@ function Home() {
         )}
         {plan.ready && plan.alliances.length > 0 && (
           <aside
-            className="legend-scroll absolute top-2 left-2 z-10 flex max-w-[calc(100%-3.25rem)] flex-row flex-nowrap overflow-x-auto rounded-md border border-line bg-paper md:right-auto md:max-h-[75%] md:w-36 md:max-w-none md:flex-col md:overflow-x-hidden md:overflow-y-auto"
+            dir="ltr"
+            className="legend-scroll absolute top-2 left-2 z-10 flex max-h-32 w-36 flex-col overflow-y-auto rounded-md border border-line bg-paper md:max-h-[75%]"
             onPointerDown={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setAllyFilter("all")}
-              className={`flex h-7 shrink-0 items-center gap-1.5 px-2 text-left text-xs md:w-full ${allyFilter === "all" ? "bg-accent text-accent-ink" : "text-muted"}`}
+              className={`flex h-7 w-full shrink-0 items-center gap-1.5 px-2 text-left text-xs ${allyFilter === "all" ? "bg-accent text-accent-ink" : "text-muted"}`}
             >
-              <span className="md:hidden">All</span>
-              <span className="hidden min-w-0 flex-1 truncate md:block">All alliances</span>
+              <span className="min-w-0 flex-1 truncate">All alliances</span>
               <span className="tabular-nums">{byAlliance.reduce((n, row) => n + row.posts.length, 0)}</span>
             </button>
             {byAlliance.map(({ alliance, posts }) => (
@@ -338,10 +338,10 @@ function Home() {
                 key={alliance.id}
                 type="button"
                 onClick={() => setAllyFilter((cur) => (cur === alliance.id ? "all" : alliance.id))}
-                className={`flex h-7 shrink-0 items-center gap-1.5 px-2 text-left text-xs md:w-full ${allyFilter === alliance.id ? "bg-panel text-ink" : "text-ink"}`}
+                className={`flex h-7 w-full shrink-0 items-center gap-1.5 px-2 text-left text-xs ${allyFilter === alliance.id ? "bg-panel text-ink" : "text-ink"}`}
               >
                 <span className="size-2.5 shrink-0 rounded-sm" style={{ background: ALLY_FILLS[alliance.color] }} />
-                <span className="max-w-16 truncate md:max-w-none md:min-w-0 md:flex-1">{alliance.tag}</span>
+                <span className="min-w-0 flex-1 truncate">{alliance.tag}</span>
                 <span className="tabular-nums text-muted">{posts.length}</span>
               </button>
             ))}
