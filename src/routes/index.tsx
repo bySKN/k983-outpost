@@ -275,7 +275,7 @@ function Home() {
                     <X className="size-3.5" />
                   </button>
                 </header>
-                <ul className="h-24 overflow-y-auto border-t border-line">
+                <ul className="h-40 overflow-y-auto border-t border-line">
                   {posts.length === 0 && <li className="px-2 py-2 text-xs text-muted">No outposts</li>}
                   {posts.map((o) => (
                     <li key={o.id} className="flex items-stretch">

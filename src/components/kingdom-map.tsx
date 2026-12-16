@@ -137,7 +137,7 @@ export function KingdomMap({
 
   return (
     <div
-      className="relative h-full min-h-0 overflow-hidden bg-map"
+      className="map-surface relative h-full min-h-0 overflow-hidden bg-map"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         setMenu(null);
@@ -148,7 +148,7 @@ export function KingdomMap({
         role="img"
         aria-label="Kingdom map with outposts"
         viewBox={vb.join(" ")}
-        className="block h-full w-full touch-none cursor-grab active:cursor-grabbing"
+        className="block h-full w-full touch-none cursor-grab select-none active:cursor-grabbing"
         onContextMenu={(e) => {
           e.preventDefault();
           const id = hit(e.clientX, e.clientY);
@@ -167,6 +167,8 @@ export function KingdomMap({
         }}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
+          e.preventDefault();
+          window.getSelection()?.removeAllRanges();
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, vb: vbRef.current, moved: false };
         }}
@@ -180,6 +182,7 @@ export function KingdomMap({
                 d.moved = true;
                 hoverRef.current = null;
                 onHover(null);
+                window.getSelection()?.removeAllRanges();
               }
             }
             if (!d.moved) return;

@@ -64,6 +64,12 @@
   image-rendering: pixelated;
 }
 
+.map-surface,
+.map-surface text {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .ally-rail {
   overflow-x: auto;
   overflow-y: hidden;
