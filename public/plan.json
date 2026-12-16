@@ -1,15 +1,10 @@
 {
-  "updatedAt": "2026-12-16T11:27:05.897Z",
+  "updatedAt": "2026-12-16T15:57:06.029Z",
   "alliances": [
     {
-      "id": "al1",
-      "tag": "NOA",
-      "color": 3
-    },
-    {
-      "id": "al2",
-      "tag": "VIP",
-      "color": 15
+      "id": "al4",
+      "tag": "TNT",
+      "color": 1
     },
     {
       "id": "al3",
@@ -17,9 +12,14 @@
       "color": 0
     },
     {
-      "id": "al4",
-      "tag": "TNT",
-      "color": 1
+      "id": "al2",
+      "tag": "VIP",
+      "color": 15
+    },
+    {
+      "id": "al1",
+      "tag": "NOA",
+      "color": 3
     },
     {
       "id": "al5",
