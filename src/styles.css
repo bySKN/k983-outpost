@@ -4,10 +4,10 @@
   --color-paper: #0b0d12;
   --color-panel: #14171e;
   --color-ink: #f0f2f5;
-  --color-muted: #8b929e;
+  --color-muted: #a7aeb8;
   --color-line: #252a34;
-  --color-accent: #4a5160;
-  --color-accent-ink: #f0f2f5;
+  --color-accent: #d0d5dc;
+  --color-accent-ink: #0b0d12;
   --color-risk: #e07060;
   --color-map: #0b0d12;
   --color-gold: #e6c36a;
@@ -70,6 +70,13 @@
 .map-surface text {
   -webkit-user-select: none;
   user-select: none;
+}
+
+.map-surface text {
+  fill: #f0f2f5 !important;
+  stroke: #0b0d12;
+  stroke-width: 0.45px;
+  paint-order: stroke;
 }
 
 .ally-rail {
