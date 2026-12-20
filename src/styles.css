@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #1c2330;
-  --color-panel: #242c3c;
-  --color-ink: #e7edf5;
-  --color-muted: #8e9aab;
-  --color-line: #343e50;
-  --color-accent: #8fbfa8;
-  --color-accent-ink: #121815;
-  --color-risk: #e07a64;
-  --color-map: #1c2330;
+  --color-paper: #0b0d12;
+  --color-panel: #14171e;
+  --color-ink: #f0f2f5;
+  --color-muted: #8b929e;
+  --color-line: #252a34;
+  --color-accent: #4a5160;
+  --color-accent-ink: #f0f2f5;
+  --color-risk: #e07060;
+  --color-map: #0b0d12;
   --color-gold: #e6c36a;
   --color-fort: #6ec4c0;
   --color-fortress: #7e2a22;
@@ -34,8 +34,8 @@
   --color-a15: #3aa8a0;
   --color-a16: #d4c48a;
   --font-display: "Cinzel", Georgia, serif;
-  --font-sans: "Source Sans 3", system-ui, sans-serif;
-  --radius-card: 0.75rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  --radius-card: 0.625rem;
 }
 
 @layer base {
@@ -49,7 +49,7 @@
     background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    line-height: 1.45;
+    line-height: 1.5;
     max-width: 100%;
     overflow: hidden;
   }
@@ -57,8 +57,8 @@
   h1,
   h2 {
     font-family: var(--font-sans);
-    font-weight: 700;
-    letter-spacing: 0;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 }
 
